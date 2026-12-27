@@ -1,9 +1,11 @@
-# UV Index Card
+# UV Index Card Plus
 
-A custom Lovelace card for Home Assistant that renders the current UV index as a pyramid-style visual card. This fork continues active development of the original project with an updated visual editor, additional layouts, and broader language support.
+UV Index Card Plus shows a UV sensor reading, its risk level and a color-coded pyramid on a Home Assistant dashboard. Choose a full, compact or icon layout in the visual editor.
 
-[Latest Release](https://github.com/tjuuljensen/uv-index-card/releases/latest) |
-[Release History](https://github.com/tjuuljensen/uv-index-card/releases) |
+**Upgrading from 1.x?** Follow the [migration and rollback guide](docs/migration-v2.md) before updating. Plus uses `custom:uv-index-card-plus` and can run alongside the original card.
+
+[Latest Release](https://github.com/tjuuljensen/uv-index-card-plus/releases/latest) |
+[Release History](https://github.com/tjuuljensen/uv-index-card-plus/releases) |
 [License](LICENSE)
 
 ## Features
@@ -22,30 +24,30 @@ A custom Lovelace card for Home Assistant that renders the current UV index as a
 
 ## Installation
 
-Choose one installation method to avoid loading the card twice.
+Choose one installation method to avoid loading Plus twice. If you already use version 1.x, follow the [migration guide](docs/migration-v2.md) first.
 
 ### Home Assistant Marketplace
 
 The [Marketplace](https://www.home-assistant.io/integrations/marketplace/) is built into Home Assistant 2026.11 and later. Sign in as an administrator and use the button below to open this fork.
 
-[![Open UV Index Card in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=tjuuljensen&repository=uv-index-card&category=plugin)
+[![Open UV Index Card Plus in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=tjuuljensen&repository=uv-index-card-plus&category=plugin)
 
-To find the same repository from Home Assistant, open **Settings > Marketplace** and select **Add from link**. Enter `https://github.com/tjuuljensen/uv-index-card` in **GitHub link** and select **Add**. Connect GitHub if prompted. If asked for a type, choose **Dashboard** and select **Add** again.
+To find the same repository from Home Assistant, open **Settings > Marketplace** and select **Add from link**. Enter `https://github.com/tjuuljensen/uv-index-card-plus` in **GitHub link** and select **Add**. Connect GitHub if prompted. If asked for a type, choose **Dashboard** and select **Add** again.
 
-1. Open **UV Index Card** by `tjuuljensen` and select **Install**.
+1. Open **UV Index Card Plus** by `tjuuljensen` and select **Install**.
 2. Review the version and confirm **Install**.
 3. Marketplace registers the dashboard resource automatically. If you manage resources in YAML, add the resource shown in the installation dialog instead.
 
 ### Manual installation
 
-1. Download [`uv-index-card.js` from the latest release](https://github.com/tjuuljensen/uv-index-card/releases/latest/download/uv-index-card.js).
-2. Save it as `/config/www/uv-index-card.js`. If you just created the `www` folder, restart Home Assistant once.
-3. Under **Settings > Dashboards**, open the top-right menu and select **Resources > Add resource**. Enter `/local/uv-index-card.js` and choose **JavaScript module**.
+1. Download [`uv-index-card-plus.js` from the latest release](https://github.com/tjuuljensen/uv-index-card-plus/releases/latest/download/uv-index-card-plus.js).
+2. Save it as `/config/www/uv-index-card-plus.js`. If you just created the `www` folder, restart Home Assistant once.
+3. Under **Settings > Dashboards**, open the top-right menu and select **Resources > Add resource**. Enter `/local/uv-index-card-plus.js` and choose **JavaScript module**.
 
 If you [manage resources in YAML](https://contributors.home-assistant.io/frontend/custom-ui/resources/#in-yaml), add this entry to your existing `lovelace.resources` list instead of step 3 and run `lovelace.reload_resources`.
 
 ```yaml
-- url: /local/uv-index-card.js
+- url: /local/uv-index-card-plus.js
   type: module
 ```
 
@@ -53,7 +55,7 @@ If you [manage resources in YAML](https://contributors.home-assistant.io/fronten
 
 ## Quick Start
 
-After installation, reload your browser, edit the dashboard and select **Add card > UV Index Card**. Choose your UV index sensor in the visual editor. For YAML, replace `sensor.openuv_current_uv_index` with your sensor's entity ID.
+After installation, reload your browser, edit the dashboard and select **Add card > UV Index Card Plus**. Choose your UV index sensor in the visual editor. For YAML, replace `sensor.openuv_current_uv_index` with your sensor's entity ID.
 
 ### Minimal Configuration
 
@@ -62,7 +64,7 @@ The default full layout has no title. It centers the pyramid beside the index an
 ![Full layout without a title showing a UV index of 1.2 and low risk](docs/images/uv-index-card.png)
 
 ```yaml
-type: custom:uv-index-card
+type: custom:uv-index-card-plus
 entity: sensor.openuv_current_uv_index
 ```
 
@@ -75,7 +77,7 @@ These four dashboard examples show the same UV reading of 11.3 (Extreme).
 ![Full card with a UV Index title and labeled index and risk readings beside the pyramid](docs/images/uv-index-card-full-named.png)
 
 ```yaml
-type: custom:uv-index-card
+type: custom:uv-index-card-plus
 entity: sensor.openuv_current_uv_index
 layout: full
 name: UV Index
@@ -86,7 +88,7 @@ name: UV Index
 ![Compact card with the name, reading and risk on the left and the pyramid on the right](docs/images/uv-index-card-compact.png)
 
 ```yaml
-type: custom:uv-index-card
+type: custom:uv-index-card-plus
 entity: sensor.openuv_current_uv_index
 layout: compact
 name: UV Index
@@ -101,7 +103,7 @@ show_risk: true
 ![Name, UV reading and risk centered together with a small pyramid](docs/images/uv-index-card-icon.png)
 
 ```yaml
-type: custom:uv-index-card
+type: custom:uv-index-card-plus
 entity: sensor.openuv_current_uv_index
 layout: icon
 name: UV Index
@@ -115,7 +117,7 @@ show_risk: true
 ![A centered UV pyramid with no text](docs/images/uv-index-card-icon-no-text.png)
 
 ```yaml
-type: custom:uv-index-card
+type: custom:uv-index-card-plus
 entity: sensor.openuv_current_uv_index
 layout: icon
 ```
@@ -124,13 +126,13 @@ The icon layout hides text by default. When switching layouts in the visual edit
 
 ### Visual Editor
 
-![Visual editor with layout and visibility controls and a live card preview](docs/images/uv-index-card-editor.png)
+![Version 1.x editor showing the layout and visibility controls shared with Plus](docs/images/uv-index-card-editor.png)
 
 ## Configuration
 
 | Option | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `type` | string | Yes |  | Must be `custom:uv-index-card` |
+| `type` | string | Yes |  | Must be `custom:uv-index-card-plus` |
 | `entity` | string | Yes |  | UV index entity to render |
 | `name` | string | No | None in `full`, `UV Index` otherwise | Optional full card header or inline label |
 | `language` | string | No | Home Assistant language | Force a translation code |
@@ -183,7 +185,7 @@ npm ci
 npm run build
 ```
 
-The GitHub Actions workflows check the build, validate the repository for Marketplace and bundle the card for each release.
+The build produces `dist/uv-index-card-plus.js`. The GitHub Actions workflows check the build, validate the repository for Marketplace and bundle the card for each release.
 
 ## Credits
 

@@ -1,10 +1,17 @@
 # Changelog
 
+## 2.0.0 - 2026-12-27
+
+### Breaking changes
+
+- UV Index Card Plus uses `custom:uv-index-card-plus` and `uv-index-card-plus.js`. Follow the [migration guide](docs/migration-v2.md) to switch existing dashboards or roll back.
+- The card, editor and action handler have separate names so Plus and UV Index Card 1.x can load together. Existing sensor settings, layouts, translations and pyramid size overrides are preserved.
+
 ## 1.3.1 - 2026-12-22
 
 ### Added
 
-- Added Russian (`ru`) and Ukrainian (`uk`) translations by [@TheLightTwist](https://github.com/TheLightTwist) in [#4](https://github.com/tjuuljensen/uv-index-card/pull/4).
+- Added Russian (`ru`) and Ukrainian (`uk`) translations by [@TheLightTwist](https://github.com/TheLightTwist) in [#4](https://github.com/tjuuljensen/uv-index-card-plus/pull/4).
 
 ## 1.3.0 - 2026-12-22
 

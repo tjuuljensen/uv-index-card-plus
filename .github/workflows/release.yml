@@ -32,7 +32,7 @@ jobs:
         uses: svenstaro/upload-release-action@v2
         with:
           repo_token: ${{ secrets.GITHUB_TOKEN }}
-          file: dist/uv-index-card.js
-          asset_name: uv-index-card.js
+          file: dist/uv-index-card-plus.js
+          asset_name: uv-index-card-plus.js
           tag: ${{ github.ref }}
           overwrite: true

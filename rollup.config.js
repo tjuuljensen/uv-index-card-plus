@@ -28,7 +28,7 @@ const plugins = [
 
 export default [
   {
-    input: 'src/uv-index-card.ts',
+    input: 'src/uv-index-card-plus.ts',
     output: {
       dir: 'dist',
       format: 'es',

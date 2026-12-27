@@ -7,14 +7,14 @@ import {
 
 declare global {
   interface HTMLElementTagNameMap {
-    'uv-index-card-editor': LovelaceCardEditor;
+    'uv-index-card-plus-editor': LovelaceCardEditor;
     'hui-error-card': LovelaceCard;
   }
 }
 
-export type UVIndexCardLayout = 'full' | 'compact' | 'icon';
+export type UVIndexCardPlusLayout = 'full' | 'compact' | 'icon';
 
-export interface UVIndexCardConfig extends LovelaceCardConfig {
+export interface UVIndexCardPlusConfig extends LovelaceCardConfig {
   type: string;
   name?: string;
   show_warning?: boolean;
@@ -22,7 +22,7 @@ export interface UVIndexCardConfig extends LovelaceCardConfig {
   test_gui?: boolean;
   entity?: string;
   language?: string;
-  layout?: UVIndexCardLayout;
+  layout?: UVIndexCardPlusLayout;
   show_name?: boolean;
   show_index?: boolean;
   show_risk?: boolean;

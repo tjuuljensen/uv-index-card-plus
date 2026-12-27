@@ -168,19 +168,21 @@ class ActionHandler extends HTMLElement implements ActionHandler {
   }
 }
 
-// TODO You need to replace all instances of "action-handler-boilerplate" with "action-handler-<your card name>"
-customElements.define('action-handler-uv-index', ActionHandler);
+const HANDLER_TYPE = 'action-handler-uv-index-plus';
+
+if (!customElements.get(HANDLER_TYPE)) {
+  customElements.define(HANDLER_TYPE, ActionHandler);
+}
 
 const getActionHandler = (): ActionHandler => {
-  const body = document.body;
-  if (body.querySelector('action-handler-uv-index')) {
-    return body.querySelector('action-handler-uv-index') as ActionHandler;
+  const existing = document.body.querySelector<ActionHandler>(HANDLER_TYPE);
+  if (existing) {
+    return existing;
   }
 
-  const actionhandler = document.createElement('action-handler-uv-index');
-  body.appendChild(actionhandler);
-
-  return actionhandler as ActionHandler;
+  const handler = document.createElement(HANDLER_TYPE) as ActionHandler;
+  document.body.appendChild(handler);
+  return handler;
 };
 
 export const actionHandlerBind = (element: ActionHandlerElement, options?: ActionHandlerOptions): void => {

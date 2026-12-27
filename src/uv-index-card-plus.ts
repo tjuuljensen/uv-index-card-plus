@@ -8,7 +8,7 @@ import {
   html,
   nothing,
 } from 'lit';
-import { customElement, property, state } from 'lit/decorators.js';
+import { property, state } from 'lit/decorators.js';
 import {
   ActionHandlerEvent,
   HomeAssistant,
@@ -19,32 +19,23 @@ import {
 } from 'custom-card-helpers';
 
 import { actionHandler } from './action-handler-directive';
-import { CARD_VERSION } from './const';
+import { CARD_TYPE, CARD_VERSION, EDITOR_TYPE } from './const';
 import { localize } from './localize/localize';
-import type { UVIndexCardConfig, UVIndexCardLayout } from './types';
+import type { UVIndexCardPlusConfig, UVIndexCardPlusLayout } from './types';
 
 import './editor';
 
 console.info(
-  `%c  UV-INDEX-CARD \n%c  ${localize('common.version')} ${CARD_VERSION}    `,
+  `%c  UV-INDEX-CARD-PLUS \n%c  ${localize('common.version')} ${CARD_VERSION}    `,
   'color: orange; font-weight: bold; background: black',
   'color: white; font-weight: bold; background: dimgray',
 );
 
-(window as any).customCards = (window as any).customCards || [];
-(window as any).customCards.push({
-  type: 'uv-index-card',
-  name: 'UV Index Card',
-  preview: true,
-  description: 'A Lovelace card that shows the UV index and risk level for Home Assistant',
-});
-
 type UVRisk = 'low' | 'moderate' | 'high' | 'very_high' | 'extreme';
 
-@customElement('uv-index-card')
-export class UVIndexCard extends LitElement {
+export class UVIndexCardPlus extends LitElement {
   public static async getConfigElement(): Promise<HTMLElement> {
-    return document.createElement('uv-index-card-editor');
+    return document.createElement(EDITOR_TYPE);
   }
 
   public static getStubConfig(): Record<string, unknown> {
@@ -59,9 +50,9 @@ export class UVIndexCard extends LitElement {
 
   @property({ attribute: false }) public hass!: HomeAssistant;
 
-  @state() private config!: UVIndexCardConfig;
+  @state() private config!: UVIndexCardPlusConfig;
 
-  public setConfig(config: UVIndexCardConfig): void {
+  public setConfig(config: UVIndexCardPlusConfig): void {
     if (!config) {
       throw new Error(localize('common.invalid_configuration'));
     }
@@ -118,7 +109,7 @@ export class UVIndexCard extends LitElement {
     return this._renderCard(this._renderFull(uvIndex), 'full');
   }
 
-  private get _layout(): UVIndexCardLayout {
+  private get _layout(): UVIndexCardPlusLayout {
     const layout = this.config.layout ?? 'full';
 
     if (layout === 'compact' || layout === 'icon' || layout === 'full') {
@@ -152,7 +143,7 @@ export class UVIndexCard extends LitElement {
     return Math.max(0, value);
   }
 
-  private _renderCard(content: TemplateResult, layout: UVIndexCardLayout): TemplateResult {
+  private _renderCard(content: TemplateResult, layout: UVIndexCardPlusLayout): TemplateResult {
     const header = layout === 'full' && this._showNameForLayout(layout) ? this.config.name?.trim() : undefined;
 
     return html`
@@ -326,15 +317,15 @@ export class UVIndexCard extends LitElement {
     return localize(key, '', '', this.config.language);
   }
 
-  private _showNameForLayout(layout: UVIndexCardLayout): boolean {
+  private _showNameForLayout(layout: UVIndexCardPlusLayout): boolean {
     return this.config.show_name ?? layout !== 'icon';
   }
 
-  private _showIndexForLayout(layout: UVIndexCardLayout): boolean {
+  private _showIndexForLayout(layout: UVIndexCardPlusLayout): boolean {
     return this.config.show_index ?? layout !== 'icon';
   }
 
-  private _showRiskForLayout(layout: UVIndexCardLayout): boolean {
+  private _showRiskForLayout(layout: UVIndexCardPlusLayout): boolean {
     return this.config.show_risk ?? layout !== 'icon';
   }
 
@@ -410,7 +401,7 @@ export class UVIndexCard extends LitElement {
       }
 
       .full-pyramid {
-        flex: 0 1 var(--uv-index-card-pyramid-size, 120px);
+        flex: 0 1 var(--uv-index-card-plus-pyramid-size, var(--uv-index-card-pyramid-size, 120px));
       }
 
       .full-content {
@@ -539,7 +530,7 @@ export class UVIndexCard extends LitElement {
       }
 
       .icon-pyramid {
-        flex: 0 1 var(--uv-index-card-pyramid-size, 64px);
+        flex: 0 1 var(--uv-index-card-plus-pyramid-size, var(--uv-index-card-pyramid-size, 64px));
         min-width: 0;
         display: flex;
         align-items: center;
@@ -550,23 +541,37 @@ export class UVIndexCard extends LitElement {
         display: block;
         width: 100%;
         height: auto;
-        max-width: var(--uv-index-card-pyramid-size, 120px);
+        max-width: var(--uv-index-card-plus-pyramid-size, var(--uv-index-card-pyramid-size, 120px));
         aspect-ratio: 162 / 136;
         flex: 0 1 auto;
       }
 
       .compact-pyramid .uv-pyramid {
         width: 100%;
-        max-width: var(--uv-index-card-compact-pyramid-size, 128px);
+        max-width: var(--uv-index-card-plus-compact-pyramid-size, var(--uv-index-card-compact-pyramid-size, 128px));
         height: auto;
         max-height: 104px;
       }
 
       .icon-pyramid .uv-pyramid {
-        max-width: var(--uv-index-card-pyramid-size, 64px);
+        max-width: var(--uv-index-card-plus-pyramid-size, var(--uv-index-card-pyramid-size, 64px));
       }
 
 
     `;
   }
+}
+
+if (!customElements.get(CARD_TYPE)) {
+  customElements.define(CARD_TYPE, UVIndexCardPlus);
+}
+
+const cards = ((window as any).customCards ??= []);
+if (!cards.some((card: { type: string }) => card.type === CARD_TYPE)) {
+  cards.push({
+    type: CARD_TYPE,
+    name: 'UV Index Card Plus',
+    preview: true,
+    description: 'Show the UV index and risk with a pyramid in full, compact or icon layout.',
+  });
 }

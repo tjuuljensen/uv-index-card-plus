@@ -1,7 +1,7 @@
 {
-  "name": "uv-index-card",
-  "version": "1.3.1",
-  "description": "Custom Lovelace UV index card for Home Assistant",
+  "name": "uv-index-card-plus",
+  "version": "2.0.0",
+  "description": "UV Index Card Plus for Home Assistant",
   "keywords": [
     "home-assistant",
     "homeassistant",
@@ -10,12 +10,12 @@
     "lovelace",
     "custom-cards"
   ],
-  "module": "uv-index-card.js",
-  "repository": "https://github.com/tjuuljensen/uv-index-card.git",
+  "module": "dist/uv-index-card-plus.js",
+  "repository": "https://github.com/tjuuljensen/uv-index-card-plus.git",
   "bugs": {
-    "url": "https://github.com/tjuuljensen/uv-index-card/issues"
+    "url": "https://github.com/tjuuljensen/uv-index-card-plus/issues"
   },
-  "homepage": "https://github.com/tjuuljensen/uv-index-card",
+  "homepage": "https://github.com/tjuuljensen/uv-index-card-plus",
   "author": "T1gr0u <tigrou.m@gmail.com>",
   "license": "MIT",
   "dependencies": {

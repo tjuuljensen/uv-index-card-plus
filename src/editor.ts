@@ -1,21 +1,21 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { CSSResultGroup, LitElement, TemplateResult, css, html } from 'lit';
-import { customElement, property, state } from 'lit/decorators.js';
+import { property, state } from 'lit/decorators.js';
 import { HomeAssistant, LovelaceCardEditor, fireEvent } from 'custom-card-helpers';
 
+import { EDITOR_TYPE } from './const';
 import { CARD_LANGUAGES } from './localize/localize';
-import { UVIndexCardConfig, UVIndexCardLayout } from './types';
+import { UVIndexCardPlusConfig, UVIndexCardPlusLayout } from './types';
 
 type HaFormSchema = Record<string, any>;
-type HaFormValueChangedEvent = CustomEvent<{ value: Partial<UVIndexCardConfig> }>;
+type HaFormValueChangedEvent = CustomEvent<{ value: Partial<UVIndexCardPlusConfig> }>;
 
-@customElement('uv-index-card-editor')
-export class UVIndexCardEditor extends LitElement implements LovelaceCardEditor {
+export class UVIndexCardPlusEditor extends LitElement implements LovelaceCardEditor {
   @property({ attribute: false }) public hass?: HomeAssistant;
 
-  @state() private _config?: UVIndexCardConfig;
+  @state() private _config?: UVIndexCardPlusConfig;
 
-  public setConfig(config: UVIndexCardConfig): void {
+  public setConfig(config: UVIndexCardPlusConfig): void {
     this._config = config;
   }
 
@@ -35,7 +35,7 @@ export class UVIndexCardEditor extends LitElement implements LovelaceCardEditor 
     `;
   }
 
-  private get _layout(): UVIndexCardLayout {
+  private get _layout(): UVIndexCardPlusLayout {
     return this._config?.layout || 'full';
   }
 
@@ -156,7 +156,7 @@ export class UVIndexCardEditor extends LitElement implements LovelaceCardEditor 
     }
 
     const value = ev.detail.value;
-    const nextConfig: UVIndexCardConfig = {
+    const nextConfig: UVIndexCardPlusConfig = {
       ...this._config,
       ...value,
     };
@@ -185,4 +185,8 @@ export class UVIndexCardEditor extends LitElement implements LovelaceCardEditor 
       display: block;
     }
   `;
+}
+
+if (!customElements.get(EDITOR_TYPE)) {
+  customElements.define(EDITOR_TYPE, UVIndexCardPlusEditor);
 }
