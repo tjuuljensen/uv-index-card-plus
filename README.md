@@ -1,4 +1,10 @@
-# UV Index Card Plus
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/branding/logo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="./docs/branding/logo-light.svg">
+    <img src="./docs/branding/logo-light.png" alt="UV Index Card Plus" width="460">
+  </picture>
+</h1>
 
 UV Index Card Plus shows a UV sensor reading, its risk level and a color-coded pyramid on a Home Assistant dashboard. Choose a full, compact or icon layout in the visual editor.
 

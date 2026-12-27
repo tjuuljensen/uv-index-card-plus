@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.0.1 - 2026-12-27
+
+### Added
+
+- Added [icons and logos](docs/branding) for light and dark backgrounds in SVG and PNG formats.
+- The README logo now follows your light or dark mode preference.
+
+Dashboard layouts, configuration and resource URLs are unchanged from 2.0.0.
+
 ## 2.0.0 - 2026-12-27
 
 ### Breaking changes
