@@ -18,13 +18,16 @@ UV Index Card Plus shows a UV sensor reading, its risk level and a color-coded p
 
 - Visual Lovelace editor with live preview.
 - `full`, `compact`, and `icon` layouts.
+- Read a numeric sensor, a weather entity's current `uv_index` or a custom attribute.
+- Show the source and time of a reading, with optional Jinja overrides.
+- Display rising, steady or falling UV from a sensor or from history and live reports.
 - Optional name, index, and risk visibility controls.
 - Configurable decimal precision from `0` to `3`.
 - Graceful handling of `unknown`, `unavailable`, and non-numeric states.
 - Tap, hold, and double-tap action support.
 - Extended translation coverage from upstream community PRs.
 
-[Compare layouts and YAML examples](#screenshots)
+[Compare layouts](#screenshots) | [Source, time and trend](#source-time-and-trend) | [Example YAML and Recorder setup](docs/examples/README.md)
 
 <!-- ha-marketplace:exclude-start -->
 
@@ -61,7 +64,7 @@ If you [manage resources in YAML](https://contributors.home-assistant.io/fronten
 
 ## Quick Start
 
-After installation, reload your browser, edit the dashboard and select **Add card > UV Index Card Plus**. Choose your UV index sensor in the visual editor. For YAML, replace `sensor.openuv_current_uv_index` with your sensor's entity ID.
+After installation, reload your browser, edit the dashboard and select **Add card > UV Index Card Plus**. Choose your UV index sensor or weather entity in the visual editor. For YAML, replace `sensor.openuv_current_uv_index` with your sensor's entity ID.
 
 ### Minimal Configuration
 
@@ -76,7 +79,7 @@ entity: sensor.openuv_current_uv_index
 
 ## Screenshots
 
-These four dashboard examples show the same UV reading of 11.3 (Extreme).
+The first four dashboard examples show the same UV reading of 11.3 (Extreme).
 
 ### Full Layout with a Title
 
@@ -128,11 +131,74 @@ entity: sensor.openuv_current_uv_index
 layout: icon
 ```
 
-The icon layout hides text by default. When switching layouts in the visual editor, turn off **Show name**, **Show index** and **Show risk** if they are still enabled.
+The icon layout hides text by default. To return to the pyramid alone, turn off the name, index, risk, source, timestamp and trend controls.
 
-### Visual Editor
+### Source, time and trend
 
-![Version 1.x editor showing the layout and visibility controls shared with Plus](docs/images/uv-index-card-editor.png)
+These screenshots use sample readings rendered by the testing build. Each card can show the provider, time and trend independently. All three options default to off.
+
+#### Met.no weather entity
+
+<img src="docs/images/uv-met-no.png" width="376" alt="Compact card with UV 4.6, a rising arrow, moderate risk and a Met.no report from 8 minutes ago">
+
+The compact card reads `uv_index` from `weather.home`. Here the index rose from 3.1 to 4.6 within the default 90-minute window. Replace `weather.home` with your own weather entity.
+
+[Copy the YAML](docs/examples/met-no.yaml)
+
+```yaml
+type: custom:uv-index-card-plus
+entity: weather.home
+layout: compact
+name: UV Index
+show_source: true
+show_timestamp: true
+timestamp_format: relative
+show_trend: true
+```
+
+#### OpenWeatherMap sensor
+
+<img src="docs/images/uv-openweathermap.png" width="190" alt="Small icon with UV 2.1, a steady arrow, low risk and OWM at 12:20 to the left of the pyramid">
+
+Two separate reports of 2.1 give a steady arrow. The icon keeps text to the left of the pyramid. Set `show_risk: false` to remove the risk line. The short label here is fixed.
+
+[Copy the YAML](docs/examples/openweathermap.yaml)
+
+```yaml
+type: custom:uv-index-card-plus
+entity: sensor.openweathermap_uv_index
+layout: icon
+show_index: true
+show_risk: true
+show_source: true
+source: OWM
+show_timestamp: true
+timestamp_attribute: last_reported
+show_trend: true
+```
+
+#### Combined UV sensor
+
+<img src="docs/images/uv-combined-uv.png" width="376" alt="Full layout showing UV 7.2, a falling arrow, high risk and a DMI measurement at 12:20">
+
+This example uses a user-defined sensor that selects a provider and supplies `source`, `measured_time` and `trend`. The card follows that sensor's selection. Replace the example ID with your own. A sensor can provide `source_reported_at` when only the provider's report time is available.
+
+[Copy the YAML](docs/examples/combined-uv.yaml)
+
+```yaml
+type: custom:uv-index-card-plus
+entity: sensor.current_uv_index
+layout: full
+show_source: true
+show_timestamp: true
+show_trend: true
+```
+
+[More examples and Recorder setup](docs/examples/README.md) cover a hidden clock, a shorter trend window, custom attributes and Jinja templates.
+
+### Visual editor
+
+Select **Show source**, **Show timestamp** or **Show trend** to reveal the corresponding options. Expand **Timestamp options** to choose a format and **Trend options** to set the comparison period and minimum change.
 
 ## Configuration
 
@@ -261,20 +327,20 @@ If none yields a direction, the card requests recent Home Assistant history once
 
 Automatic trends use `measured_time`, then `source_reported_at`, then Home Assistant's `last_reported`. This works with `show_timestamp: false` and is independent of display time overrides. Two distinct reports of the same UV value can show a stable arrow, including two zeros. A clock refresh or an unrelated change to weather attributes alone supplies no new reading. Without report times the card can still follow changes in UV.
 
-The arrow stays hidden until two usable samples are available. With Recorder disabled or the entity excluded, leave the card open to collect updates.
+An automatic arrow needs two usable samples. [Check Recorder settings](docs/examples/README.md#recorder-and-missing-arrows) if no arrow appears when you open the dashboard. With no history, leave the card open to collect updates.
 
-For a custom sensor you can set `timestamp_attribute: measured_time` and `trend_attribute: trend` explicitly, or use templates. This example uses a helper for the direction.
+For a custom sensor you can set `timestamp_attribute: measured_time` and `trend_attribute: trend` explicitly, or use templates. This example uses the helper from the [development demo](.devcontainer/configuration.yaml).
 
 ```yaml
 type: custom:uv-index-card-plus
-entity: sensor.test_uv_index
+entity: sensor.demo_uv_index
 layout: icon
 show_index: true
 show_risk: true
 show_timestamp: true
 timestamp_template: "{{ state_attr(config.entity, 'measured_time') }}"
 show_trend: true
-trend_template: "{{ states('input_select.helper_test_uv_trend') }}"
+trend_template: "{{ states('input_select.demo_uv_trend') }}"
 ```
 
 ### Layout Notes
@@ -316,6 +382,8 @@ trend_template: "{{ states('input_select.helper_test_uv_trend') }}"
 npm ci
 npm run build
 ```
+
+The [development dashboard](.devcontainer/ui-lovelace.yaml) includes a UV slider and a trend selector. Select **automatic** and move the slider twice to try the comparison window without a weather integration.
 
 The build produces `dist/uv-index-card-plus.js`. The GitHub Actions workflows check the build, validate the repository for Marketplace and bundle the card for each release.
 

@@ -1,0 +1,10 @@
+type: custom:uv-index-card-plus
+entity: sensor.openweathermap_uv_index
+layout: icon
+show_index: true
+show_risk: true
+show_source: true
+source: OWM
+show_timestamp: true
+timestamp_attribute: last_reported
+show_trend: true

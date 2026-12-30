@@ -1,0 +1,8 @@
+type: custom:uv-index-card-plus
+entity: weather.home
+layout: compact
+name: UV Index
+show_source: true
+show_timestamp: true
+timestamp_format: relative
+show_trend: true

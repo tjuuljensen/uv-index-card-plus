@@ -3,7 +3,42 @@ resources:
     type: module
 views:
   - cards:
+      - type: entities
+        title: Demo readings
+        show_header_toggle: false
+        entities:
+          - input_number.demo_uv_index
+          - input_select.demo_uv_trend
       - type: custom:uv-index-card-plus
-        name: UV Index Card Plus Development
-        entity: sun.sun
+        entity: sensor.demo_uv_index
+        layout: full
+        show_source: true
+        show_timestamp: true
+        show_trend: true
         test_gui: true
+      - type: custom:uv-index-card-plus
+        entity: sensor.demo_uv_index
+        layout: compact
+        show_source: true
+        source: "{{ state_attr(config.entity, 'source') }}"
+        show_timestamp: true
+        timestamp_format: relative
+        show_trend: true
+      - type: horizontal-stack
+        cards:
+          - type: custom:uv-index-card-plus
+            entity: sensor.demo_uv_index
+            layout: icon
+            show_index: true
+            show_risk: true
+            show_source: true
+            show_timestamp: true
+            show_trend: true
+          - type: custom:uv-index-card-plus
+            entity: sensor.demo_uv_index
+            layout: icon
+            show_index: true
+            show_risk: false
+            show_trend: true
+            trend_period: 60
+            trend_threshold: 0.2

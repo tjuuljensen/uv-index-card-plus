@@ -1,0 +1,11 @@
+type: custom:uv-index-card-plus
+entity: sensor.garden_station
+attribute: uvi
+layout: compact
+show_source: true
+source: "{{ state_attr(config.entity, 'station_name') }}"
+show_timestamp: true
+timestamp_template: "{{ state_attr(config.entity, 'observed_at') }}"
+timestamp_format: datetime
+show_trend: true
+trend_template: "{{ state_attr(config.entity, 'uv_delta') }}"

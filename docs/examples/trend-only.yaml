@@ -1,0 +1,7 @@
+type: custom:uv-index-card-plus
+entity: sensor.openweathermap_uv_index
+layout: compact
+show_trend: true
+show_timestamp: false
+trend_period: 60
+trend_threshold: 0.2

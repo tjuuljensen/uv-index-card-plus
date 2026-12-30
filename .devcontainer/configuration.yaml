@@ -2,3 +2,37 @@ default_config:
 lovelace:
   mode: yaml
 demo:
+
+input_number:
+  demo_uv_index:
+    name: Demo UV index
+    min: 0
+    max: 14
+    step: 0.1
+    initial: 4.6
+    mode: slider
+
+input_select:
+  demo_uv_trend:
+    name: Demo UV trend
+    options:
+      - rising
+      - stable
+      - falling
+      - automatic
+    initial: rising
+
+template:
+  - sensor:
+      - name: Demo UV Index
+        unique_id: demo_uv_index
+        state: "{{ states('input_number.demo_uv_index') }}"
+        availability: "{{ has_value('input_number.demo_uv_index') }}"
+        attributes:
+          source: "Garden"
+          measured_time: >-
+            {{ states.input_number.demo_uv_index.last_updated.isoformat()
+               if has_value('input_number.demo_uv_index') else none }}
+          trend: >-
+            {% set direction = states('input_select.demo_uv_trend') %}
+            {{ direction if direction in ['rising', 'stable', 'falling'] else none }}
