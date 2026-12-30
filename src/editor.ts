@@ -179,7 +179,7 @@ export class UVIndexCardPlusEditor extends LitElement implements LovelaceCardEdi
       case 'timestamp_format':
         return 'Timestamp format';
       case 'timestamp_attribute':
-        return 'Time attribute, last_updated or last_changed';
+        return 'Time attribute, last_reported, last_updated or last_changed';
       case 'timestamp_template':
         return 'Timestamp override (Jinja)';
       case 'show_trend':

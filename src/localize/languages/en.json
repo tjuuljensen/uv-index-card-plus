@@ -9,6 +9,7 @@
   },
   "uv_details": {
     "measured": "Measured",
+    "reported": "Reported",
     "updated": "Updated",
     "changed": "Changed",
     "rising": "UV rising",

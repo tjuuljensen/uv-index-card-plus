@@ -24,6 +24,7 @@ import { localize } from './localize/localize';
 import type { UVIndexCardPlusConfig, UVIndexCardPlusLayout } from './types';
 
 import { Direction, direction, formatTime, readingTime, TrendWindow, uvValue } from './uv-details';
+import { REPORT_TEMPLATE, watchReports } from './report-time';
 import './editor';
 
 console.info(
@@ -39,7 +40,7 @@ type CardHass = HomeAssistant & {
   entities?: Record<string, { platform?: string }>;
 };
 
-type TemplateKey = 'source' | 'time' | 'trend';
+type TemplateKey = 'source' | 'time' | 'trend' | 'report';
 
 interface TemplateSubscription {
   connection: HomeAssistant['connection'];
@@ -81,6 +82,7 @@ export class UVIndexCardPlus extends LitElement {
   private readonly _results: Partial<Record<TemplateKey, string>> = {};
   private readonly _window = new TrendWindow();
   private _value?: number;
+  private _readingTime?: ReturnType<typeof readingTime>;
   private _trend?: Direction;
   private _timer?: number;
 
@@ -166,6 +168,10 @@ export class UVIndexCardPlus extends LitElement {
         this._revision++;
       }
     };
+    if (key === 'report') {
+      sub.unsubscribe = watchReports(connection, entity, update);
+      return;
+    }
     try {
       const unsubscribe = await connection.subscribeMessage<{ result?: string | number; error?: string }>(
         event => update(event.error ? '' : sourceLabel(String(event.result ?? ''))),
@@ -204,6 +210,17 @@ export class UVIndexCardPlus extends LitElement {
     this._syncTemplate('time', valid && config.show_timestamp ? config.timestamp_template?.trim() : '');
     this._syncTemplate('trend', valid && config.show_trend ? config.trend_template?.trim() : '');
 
+    const showTime = valid && config.show_timestamp;
+    const pendingTime = this._subscriptions.has('time') && this._results.time === undefined;
+    let needsReport = false;
+    this._readingTime = showTime && entity ? readingTime(entity, config, this._results.time, () => {
+      if (pendingTime) return undefined;
+      needsReport = true;
+      this._syncTemplate('report', REPORT_TEMPLATE);
+      return this._results.report;
+    }) : undefined;
+    if (!needsReport) this._stopTemplate('report');
+
     this._trend = undefined;
     let automatic = false;
     if (valid && entity && config.show_trend && this._value !== undefined) {
@@ -239,7 +256,7 @@ export class UVIndexCardPlus extends LitElement {
 
   private _time(): TemplateResult | typeof nothing {
     if (!this.config.show_timestamp || !this.config.entity) return nothing;
-    const value = readingTime(this.hass.states[this.config.entity], this.config, this._results.time);
+    const value = this._readingTime;
     if (!value) return nothing;
     const { text, full } = formatTime(value.ms, this.hass, this.config.timestamp_format);
     const label = localize('uv_details.' + value.kind, '', '', this.config.language) + ' ' + full;

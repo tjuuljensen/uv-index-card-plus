@@ -4,6 +4,8 @@
 
 ### Added
 
+- Detect provider report times and support `timestamp_attribute: last_reported` for sensors that repeat the same UV value.
+
 - Optional reading time and UV trend in all layouts, with automatic detection, attribute and Jinja overrides, and visual editor controls.
 - Estimate the UV direction from recent history or live readings when the provider supplies no trend.
 - Keep the source and time beside the pyramid in the icon layout.

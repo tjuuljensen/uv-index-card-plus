@@ -206,6 +206,76 @@
     check(card.shadowRoot.querySelector('.icon-card').getBoundingClientRect().height === 80, 'Compact icon height');
     await configure('', { layout: 'compact' });
     check(!arrow() && !clock(), 'Both details default off');
+    const auto = { layout: 'compact', show_timestamp: true };
+    const reported = { ...auto, timestamp_attribute: 'last_reported' };
+    const before = subscriptions.length;
+    const provider = { source_reported_at: ago(5) };
+    const both = { ...provider, measured_time: ago(8) };
+    await setReading(reading('0', 60, 'Test', both));
+    await configure('', auto);
+    check(clock().dateTime === ago(8) && clock().title.startsWith('Measured'), 'Observation beats source report');
+    await configure('', { ...auto, timestamp_attribute: 'source_reported_at' });
+    check(clock().dateTime === ago(5) && clock().title.startsWith('Reported'), 'Explicit provider report');
+    await configure('', { ...auto, timestamp_attribute: 'last_updated' });
+    check(clock().dateTime === ago(60) && clock().title.startsWith('Updated'), 'Explicit update wins');
+    await setReading(reading('0', 60, 'Test', { ...provider, measured_time: 'unknown' }));
+    await configure('', auto);
+    check(subscriptions.length === before && clock().dateTime === ago(5) &&
+      clock().title.startsWith('Reported'), 'Native report needs no Jinja subscription');
+    await configure('', { ...reported, timestamp_template: '{{ 1700000000 }}' });
+    const override = subscriptions.at(-1);
+    check(subscriptions.length === before + 1, 'Wait for a custom timestamp before requesting reports');
+    override.start();
+    override.callback({ result: 1700000000 });
+    await card.updateComplete;
+    check(clock().dateTime === '2023-11-14T22:13:20.000Z' && subscriptions.length === before + 1,
+      'Custom template overrides last_reported');
+    override.callback({ result: 'unknown' });
+    await card.updateComplete;
+    const report = subscriptions.at(-1);
+    check(report.message.template.includes('last_reported') && report.message.template.includes('now()') &&
+      report.message.variables.config.entity === entity, 'Backend receives bound entity and clock dependency');
+    report.start();
+    report.callback({ result: ago(4) });
+    await card.updateComplete;
+    check(clock().dateTime === ago(4) && clock().title.startsWith('Reported'), 'Explicit report beats provider time');
+    await setReading(reading('0', 60, 'Test', { source_reported_at: 'bad' }));
+    await configure('', auto);
+    check(override.stopped && !report.stopped, 'Reuse the report when switching to automatic detection');
+    const peer = document.createElement('uv-index-card-plus');
+    peer.hass = card.hass;
+    peer.setConfig({ entity, ...reported, layout: 'icon', language: 'da' });
+    document.body.append(peer);
+    await peer.updateComplete;
+    const peerTime = () => peer.shadowRoot.querySelector('time');
+    check(subscriptions.at(-1) === report && peerTime().dateTime === ago(4) &&
+      peerTime().title.startsWith('Rapporteret'), 'Share one subscription and replay the latest report');
+    report.callback({ result: ago(1) });
+    await Promise.all([peer.updateComplete, card.updateComplete]);
+    check(clock().dateTime === ago(1) && peerTime().dateTime === ago(1), 'Unchanged zero gets a new report');
+    peer.remove();
+    check(!report.stopped, 'Keep reporting until the last consumer leaves');
+    for (const bad of [{ error: 'Unavailable' }, { result: 'bad' }, { result: '' }]) {
+      report.callback(bad);
+      await card.updateComplete;
+      check(clock().dateTime === ago(60) && clock().title.startsWith('Updated'), 'Failed report uses last_updated');
+    }
+    await setReading(reading('0', 60, 'Test', provider));
+    report.callback({ result: ago(0) });
+    await card.updateComplete;
+    check(report.stopped && clock().dateTime === ago(5), 'New provider time wins over late callbacks');
+    await configure('', reported);
+    const late = subscriptions.at(-1);
+    await setReading(reading('unavailable', 0));
+    late.start();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    check(late.stopped && !clock(), 'Release pending subscription on unavailable');
+    await setReading(reading('0', 60));
+    subscriptions.at(-1).reject(new Error('Template not supported'));
+    await new Promise(resolve => setTimeout(resolve, 0));
+    check(clock().dateTime === ago(60), 'Rejected subscription falls back to update time');
+    await configure('', {});
+    check(!clock(), 'Disable timestamp again');
     card.remove();
     result.textContent = 'Passed';
   } catch (error) {

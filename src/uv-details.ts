@@ -44,19 +44,32 @@ function timestamp(value: unknown): number | undefined {
   return Number.isFinite(ms) ? ms : undefined;
 }
 
-export function readingTime(entity: Entity, config: UVIndexCardPlusConfig, rendered?: string):
-  { ms: number; kind: 'measured' | 'updated' | 'changed' } | undefined {
+type TimeKind = 'measured' | 'reported' | 'updated' | 'changed';
+type ReadingTime = { ms: number; kind: TimeKind };
+
+function asTime(raw: unknown, kind: TimeKind): ReadingTime | undefined {
+  const ms = timestamp(raw);
+  return ms === undefined ? undefined : { ms, kind };
+}
+
+export function readingTime(
+  entity: Entity, config: UVIndexCardPlusConfig, rendered: string | undefined, report: () => string | undefined,
+): ReadingTime | undefined {
   const prop = config.timestamp_attribute?.trim();
-  const candidates: [unknown, 'measured' | 'updated' | 'changed'][] = [[rendered, 'measured']];
-  if (prop === 'last_changed') candidates.push([entity.last_changed, 'changed']);
-  else if (prop === 'last_updated') candidates.push([entity.last_updated, 'updated']);
-  else if (prop) candidates.push([entity.attributes[prop], 'measured']);
-  candidates.push([entity.attributes.measured_time, 'measured'], [entity.last_updated, 'updated']);
-  for (const [raw, kind] of candidates) {
-    const ms = timestamp(raw);
-    if (ms !== undefined) return { ms, kind };
-  }
-  return undefined;
+  const template = asTime(rendered, 'measured');
+  if (template) return template;
+
+  let explicit: ReadingTime | undefined;
+  if (prop === 'last_changed') explicit = asTime(entity.last_changed, 'changed');
+  else if (prop === 'last_updated') explicit = asTime(entity.last_updated, 'updated');
+  else if (prop === 'last_reported') explicit = asTime(report(), 'reported');
+  else if (prop) explicit = asTime(entity.attributes[prop], prop === 'source_reported_at' ? 'reported' : 'measured');
+
+  return explicit
+    ?? asTime(entity.attributes.measured_time, 'measured')
+    ?? asTime(entity.attributes.source_reported_at, 'reported')
+    ?? (prop === 'last_reported' ? undefined : asTime(report(), 'reported'))
+    ?? asTime(entity.last_updated, 'updated');
 }
 
 export function formatTime(ms: number, hass: HomeAssistant, format: UVIndexCardPlusConfig['timestamp_format']): { full: string; text: string } {

@@ -149,9 +149,9 @@ The icon layout hides text by default. When switching layouts in the visual edit
 | `show_risk` | boolean | No | `true` for `full` and `compact`, `false` for `icon` | Show the localized risk label |
 | `show_source` | boolean | No | `false` | Show the provider of the current reading |
 | `source` | string | No | Automatic | Fixed text or a Home Assistant Jinja template when `show_source` is enabled |
-| `show_timestamp` | boolean | No | `false` | Display the reading time or entity update time |
+| `show_timestamp` | boolean | No | `false` | Display the measurement, report or update time |
 | `timestamp_format` | string | No | `time` | `time`, `datetime` or `relative` |
-| `timestamp_attribute` | string | No | Automatic | Measurement attribute, `last_updated` or `last_changed` |
+| `timestamp_attribute` | string | No | Automatic | Time attribute, `last_reported`, `last_updated` or `last_changed` |
 | `timestamp_template` | string | No | None | Jinja expression returning an ISO date and time or Unix timestamp |
 | `show_trend` | boolean | No | `false` | Show the UV direction beside the reading |
 | `trend_attribute` | string | No | Automatic | Entity attribute containing a direction or signed UV change |
@@ -229,7 +229,31 @@ timestamp_format: relative
 show_trend: true
 ```
 
-The card tries the timestamp template, the configured attribute, `measured_time`, then Home Assistant's `last_updated`. Set `timestamp_attribute: last_changed` to use the entity's last state change. The tooltip distinguishes measurement, update and state change times. An update can reflect unrelated weather attributes. Use an ISO date and time with a UTC offset or a Unix timestamp in seconds or milliseconds. Relative times refresh every minute.
+The first valid timestamp wins, in this order.
+
+1. `timestamp_template` (Home Assistant Jinja)
+2. `timestamp_attribute` (an attribute or a Home Assistant state property)
+3. `measured_time` (the observation)
+4. `source_reported_at` (the active provider's report on a combined sensor)
+5. `last_reported` (the entity's report to Home Assistant)
+6. `last_updated` (the most recent state or attribute change)
+
+Use an ISO date and time with a UTC offset or a Unix timestamp in seconds or milliseconds. The tooltip labels measurements, reports, updates and state changes. A recent report confirms that Home Assistant received a value. The provider may still be serving an older observation.
+
+To show when a UV sensor last reported, even while its value stays at zero, select `last_reported` in the time attribute field or set it in YAML.
+
+```yaml
+type: custom:uv-index-card-plus
+entity: sensor.openweathermap_uv_index
+layout: compact
+show_timestamp: true
+timestamp_attribute: last_reported
+timestamp_format: relative
+```
+
+The card uses a Home Assistant template subscription for `last_reported` only when needed. Cards on the same connection share it for each entity. Home Assistant checks for unchanged reports every minute without polling the provider. If the subscription fails, the card continues through the remaining timestamps. Relative times refresh every minute.
+
+Use `timestamp_attribute: last_updated` to show when the state or attributes last changed, or `timestamp_attribute: last_changed` for the state alone.
 
 The arrow shows rising, stable or falling UV. The card tries the trend template, the configured attribute and then `trend`. Supply `rising`, `stable`, `falling` or a signed UV difference. A numeric change below the threshold is stable. An explicit direction takes precedence over the threshold.
 
