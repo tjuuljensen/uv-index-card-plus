@@ -33,6 +33,18 @@ console.info(
 
 type UVRisk = 'low' | 'moderate' | 'high' | 'very_high' | 'extreme';
 
+interface SourceSubscription {
+  connection: HomeAssistant['connection'];
+  template: string;
+  entity: string;
+  unsubscribe?: () => Promise<void>;
+}
+
+function sourceLabel(value: unknown): string {
+  const text = typeof value === 'string' ? value.trim() : '';
+  return /^(unknown|unavailable|none|null)$/i.test(text) ? '' : text;
+}
+
 export class UVIndexCardPlus extends LitElement {
   public static async getConfigElement(): Promise<HTMLElement> {
     return document.createElement(EDITOR_TYPE);
@@ -53,6 +65,21 @@ export class UVIndexCardPlus extends LitElement {
 
   @state() private config!: UVIndexCardPlusConfig;
 
+  @state() private _renderedSource = '';
+
+  private _sourceSubscription?: SourceSubscription;
+
+  public connectedCallback(): void {
+    super.connectedCallback();
+    // Lit can reconnect an existing card without changing its config or hass.
+    if (this.hasUpdated) this.requestUpdate();
+  }
+
+  public disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._stopSourceTemplate();
+  }
+
   public setConfig(config: UVIndexCardPlusConfig): void {
     if (!config) {
       throw new Error(localize('common.invalid_configuration'));
@@ -72,11 +99,74 @@ export class UVIndexCardPlus extends LitElement {
   }
 
   protected shouldUpdate(changedProps: PropertyValues): boolean {
-    if (!this.config) {
+    if (!this.config || !this.hass) {
       return false;
     }
 
-    return hasConfigOrEntityChanged(this, changedProps, false);
+    const oldHass = changedProps.get('hass') as HomeAssistant | undefined;
+    return (
+      changedProps.has('_renderedSource') ||
+      oldHass?.connection !== this.hass.connection ||
+      hasConfigOrEntityChanged(this, changedProps, false)
+    );
+  }
+
+  private get _sourceOverride(): string {
+    return this.config.show_source === true && typeof this.config.source === 'string' ? this.config.source.trim() : '';
+  }
+
+  private get _sourceTemplate(): string {
+    const source = this._sourceOverride;
+    return /\{[\{%#]/.test(source) ? source : '';
+  }
+
+  protected willUpdate(): void {
+    const { connection } = this.hass;
+    const { entity } = this.config;
+    const template = this._sourceTemplate;
+    const current = this._sourceSubscription;
+    if (current && current.connection === connection && current.template === template && current.entity === entity) {
+      return;
+    }
+
+    this._stopSourceTemplate();
+    if (this.isConnected && connection && template && entity) {
+      const subscription = { connection, template, entity };
+      this._sourceSubscription = subscription;
+      void this._subscribeSourceTemplate(subscription);
+    }
+  }
+
+  private async _subscribeSourceTemplate(subscription: SourceSubscription): Promise<void> {
+    const { connection, template, entity } = subscription;
+    try {
+      const unsubscribe = await connection.subscribeMessage<{ result?: string; error?: string }>(
+        (event) => {
+          if (this._sourceSubscription === subscription) {
+            this._renderedSource = event.error ? '' : sourceLabel(event.result);
+          }
+        },
+        { type: 'render_template', template, variables: { config: { entity } }, report_errors: true },
+      );
+
+      // The card may have been removed or reconfigured before HA acknowledged the subscription.
+      if (this._sourceSubscription === subscription) {
+        subscription.unsubscribe = unsubscribe;
+      } else {
+        await unsubscribe();
+      }
+    } catch {
+      // A rejected template should never replace the UV reading with an error.
+      if (this._sourceSubscription === subscription) this._renderedSource = '';
+    }
+  }
+
+  private _stopSourceTemplate(): void {
+    const current = this._sourceSubscription;
+    this._sourceSubscription = undefined;
+    this._renderedSource = '';
+    // A closed connection may already have removed the subscription.
+    current?.unsubscribe?.().catch(() => undefined);
   }
 
   protected render(): TemplateResult | void {
@@ -116,9 +206,9 @@ export class UVIndexCardPlus extends LitElement {
       return nothing;
     }
 
-    const override = typeof this.config.source === 'string' ? this.config.source.trim() : '';
-    const source = override || (typeof attribute === 'string' ? attribute.trim() : '');
-    if (!source || (!override && /^(unknown|unavailable|none|null)$/i.test(source))) {
+    const override = this._sourceTemplate ? this._renderedSource : this._sourceOverride;
+    const source = override || sourceLabel(attribute);
+    if (!source) {
       return nothing;
     }
 

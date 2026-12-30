@@ -4,7 +4,7 @@
 
 ### Added
 
-- Optional UV provider label in all layouts, with automatic source detection and a text override in YAML and the visual editor.
+- Optional UV provider label in all layouts, with automatic source detection and a static text or Home Assistant Jinja override in YAML and the visual editor.
 
 ## 2.0.1 - 2026-12-27
 

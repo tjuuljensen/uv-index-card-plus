@@ -147,7 +147,7 @@ The icon layout hides text by default. When switching layouts in the visual edit
 | `show_index` | boolean | No | `true` for `full` and `compact`, `false` for `icon` | Show the numeric UV value |
 | `show_risk` | boolean | No | `true` for `full` and `compact`, `false` for `icon` | Show the localized risk label |
 | `show_source` | boolean | No | `false` | Show the provider of the current reading |
-| `source` | string | No | Entity's `source` attribute | Optional fixed display text when `show_source` is enabled |
+| `source` | string | No | Entity's `source` attribute | Fixed text or a Home Assistant Jinja template when `show_source` is enabled |
 | `decimals` | number | No | `1` | Decimal precision from `0` to `3` |
 | `tap_action` | object | No | `more-info` | Action to run on tap |
 | `hold_action` | object | No |  | Action to run on hold |
@@ -164,7 +164,23 @@ layout: compact
 show_source: true
 ```
 
-For a single provider, set **Source override** to fixed text such as `source: "Garden station"`. This only changes the label. Leave it blank for automatic updates. The card hides the line when the UV reading is unavailable or there is no usable label.
+Leave **Source override** blank for automatic detection. Use fixed text such as `source: "Garden station"` for a single provider, or enter a Home Assistant Jinja template. The override only changes the label.
+
+For example, shorten OpenWeatherMap to OWM and keep other provider names as supplied. The card passes its configured UV entity ID as `config.entity`.
+
+```yaml
+type: custom:uv-index-card-plus
+entity: sensor.current_uv_index
+layout: compact
+show_source: true
+source: >-
+  {% set provider = state_attr(config.entity, 'source') %}
+  {{ 'OWM' if provider == 'OpenWeatherMap' else provider }}
+```
+
+You can also reference another entity with `source: "{{ states('sensor.uv_provider') }}"`. Home Assistant renders the template and updates the label when its dependencies change. The card displays the result as plain text.
+
+While the template loads, or if it fails or returns a blank or unavailable value, the card falls back to the UV sensor's `source` attribute. The line stays hidden when the UV reading is unavailable or there is no usable label.
 
 Full and compact layouts place the provider below the readings. Icon layout centers it below the pyramid and any enabled text. Leave it off for small badges with a fixed height.
 
@@ -209,6 +225,8 @@ npm run build
 ```
 
 The build produces `dist/uv-index-card-plus.js`. The GitHub Actions workflows check the build, validate the repository for Marketplace and bundle the card for each release.
+
+To check source labels, serve the repository locally with `python -m http.server 8000 --bind 127.0.0.1` and open [the browser tests](http://127.0.0.1:8000/tests/source-template.html). The tests use the built card and a simulated Home Assistant connection.
 
 ## Credits
 

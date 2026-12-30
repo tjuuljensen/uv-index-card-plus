@@ -115,7 +115,7 @@ export class UVIndexCardPlusEditor extends LitElement implements LovelaceCardEdi
         name: 'show_source',
         selector: { boolean: {} },
       },
-      ...(this._config?.show_source ? [{ name: 'source', selector: { text: {} } }] : []),
+      ...(this._config?.show_source ? [{ name: 'source', selector: { text: { multiline: true } } }] : []),
     ];
   }
 
@@ -155,7 +155,7 @@ export class UVIndexCardPlusEditor extends LitElement implements LovelaceCardEdi
       case 'show_source':
         return 'Show source';
       case 'source':
-        return 'Source override (leave blank for automatic)';
+        return 'Source override (text or Jinja, blank for automatic)';
       default:
         return schema.name;
     }

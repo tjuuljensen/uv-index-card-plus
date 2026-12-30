@@ -1,0 +1,93 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>UV source template tests</title>
+<pre id="result">Running...</pre>
+<script type="module">
+  import '../dist/uv-index-card-plus.js';
+
+  const result = document.querySelector('#result');
+  const entity = 'sensor.current_uv_index';
+  const template = "{{ states('sensor.uv_provider') }}";
+  const card = document.createElement('uv-index-card-plus');
+  const label = () => card.shadowRoot.querySelector('.source')?.textContent;
+  const subscriptions = [];
+  const connection = {
+    subscribeMessage(callback, message) {
+      return new Promise((resolve, reject) => {
+        const sub = { callback, message, reject, stopped: false };
+        sub.start = () => resolve(async () => { sub.stopped = true; });
+        subscriptions.push(sub);
+      });
+    },
+  };
+  const configure = async (source, options = {}) => {
+    card.setConfig({ entity, show_source: true, source, ...options });
+    await card.updateComplete;
+  };
+  const check = (ok, description) => {
+    if (!ok) throw new Error(description);
+  };
+
+  try {
+    card.hass = { connection, states: { [entity]: { state: '0', attributes: { source: 'DMI' } } } };
+    document.body.append(card);
+    await configure(template, { show_source: false });
+    check(!label(), 'Disabled label');
+    await configure('Garden');
+    check(label() === 'Garden', 'Fixed label');
+    await configure('');
+    check(label() === 'DMI' && !subscriptions.length, 'Automatic label without a subscription');
+
+    await configure(template);
+    const [first] = subscriptions;
+    check(first.message.type === 'render_template' && first.message.template === template, 'Template request');
+    check(first.message.variables.config.entity === entity && label() === 'DMI', 'Entity variable and pending fallback');
+    first.start();
+    first.callback({ result: '  OpenWeatherMap  ' });
+    await card.updateComplete;
+    check(label() === 'OpenWeatherMap', 'Provider change with unchanged UV');
+    await configure(template, { layout: 'compact' });
+    check(label() === 'OpenWeatherMap' && subscriptions.length === 1, 'Reuse subscription on layout change');
+    for (const event of [{ result: ' ' }, { result: 'unknown' }, { error: 'Invalid template' }]) {
+      first.callback(event);
+      await card.updateComplete;
+      check(label() === 'DMI', 'Fallback on missing or invalid result');
+    }
+    first.callback({ result: '<b>Garden</b>' });
+    await card.updateComplete;
+    check(label() === '<b>Garden</b>' && !card.shadowRoot.querySelector('.source b'), 'Plain text result');
+
+    await configure('{% if true %}Weather station{% endif %}');
+    const second = subscriptions[1];
+    check(first.stopped && label() === 'DMI', 'Clear the previous label when switching templates');
+    await configure('Fixed');
+    second.start();
+    second.callback({ result: 'Stale' });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    check(second.stopped && label() === 'Fixed', 'Ignore and cancel a late subscription');
+
+    await configure(template);
+    subscriptions[2].reject(new Error('Rejected template'));
+    await new Promise(resolve => setTimeout(resolve, 0));
+    check(label() === 'DMI', 'Rejected subscription fallback');
+    card.remove();
+    document.body.append(card);
+    await card.updateComplete;
+    const reconnected = subscriptions[3];
+    reconnected.start();
+    reconnected.callback({ result: 'Restored' });
+    await card.updateComplete;
+    check(label() === 'Restored', 'Resubscribe after reconnect');
+    card.hass = { ...card.hass, connection: { ...connection } };
+    await card.updateComplete;
+    check(reconnected.stopped && subscriptions.length === 5, 'Replace the connection without a UV change');
+    subscriptions[4].start();
+    await Promise.resolve();
+    card.remove();
+    check(subscriptions[4].stopped, 'Unsubscribe on removal');
+    result.textContent = 'Passed';
+  } catch (error) {
+    result.textContent = 'Failed: ' + error.message;
+    throw error;
+  }
+</script>
