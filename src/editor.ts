@@ -49,6 +49,10 @@ export class UVIndexCardPlusEditor extends LitElement implements LovelaceCardEdi
         },
       },
       {
+        name: 'attribute',
+        selector: { text: {} },
+      },
+      {
         name: 'name',
         selector: {
           text: {},
@@ -122,6 +126,7 @@ export class UVIndexCardPlusEditor extends LitElement implements LovelaceCardEdi
   private get _formData(): Record<string, any> {
     return {
       entity: this._config?.entity || '',
+      attribute: this._config?.attribute || '',
       name: this._config?.name || '',
       layout: this._layout,
       decimals: this._config?.decimals ?? 1,
@@ -138,6 +143,8 @@ export class UVIndexCardPlusEditor extends LitElement implements LovelaceCardEdi
     switch (schema.name) {
       case 'entity':
         return 'Entity';
+      case 'attribute':
+        return 'UV attribute (blank for automatic)';
       case 'name':
         return 'Name';
       case 'layout':
@@ -174,6 +181,10 @@ export class UVIndexCardPlusEditor extends LitElement implements LovelaceCardEdi
 
     if (!nextConfig.entity) {
       delete nextConfig.entity;
+    }
+
+    if (!nextConfig.attribute?.trim()) {
+      delete nextConfig.attribute;
     }
 
     if (!nextConfig.name) {

@@ -4,7 +4,14 @@
 
 ### Added
 
+- Read the current UV index from weather entities or a configurable entity attribute.
+- Use the integration name or attribution when the sensor has no source label.
+
 - Optional UV provider label in all layouts, with automatic source detection and a static text or Home Assistant Jinja override in YAML and the visual editor.
+
+### Fixed
+
+- Invalid and negative readings display N/A instead of a partial number or zero.
 
 ## 2.0.1 - 2026-12-27
 

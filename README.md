@@ -139,7 +139,8 @@ The icon layout hides text by default. When switching layouts in the visual edit
 | Option | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `type` | string | Yes |  | Must be `custom:uv-index-card-plus` |
-| `entity` | string | Yes |  | UV index entity to render |
+| `entity` | string | Yes |  | UV sensor, weather entity or entity containing a UV attribute |
+| `attribute` | string | No | `uv_index` for weather, state otherwise | Read this attribute instead of the default value |
 | `name` | string | No | None in `full`, `UV Index` otherwise | Optional full card header or inline label |
 | `language` | string | No | Home Assistant language | Force a translation code |
 | `layout` | string | No | `full` | One of `full`, `compact`, `icon` |
@@ -147,15 +148,36 @@ The icon layout hides text by default. When switching layouts in the visual edit
 | `show_index` | boolean | No | `true` for `full` and `compact`, `false` for `icon` | Show the numeric UV value |
 | `show_risk` | boolean | No | `true` for `full` and `compact`, `false` for `icon` | Show the localized risk label |
 | `show_source` | boolean | No | `false` | Show the provider of the current reading |
-| `source` | string | No | Entity's `source` attribute | Fixed text or a Home Assistant Jinja template when `show_source` is enabled |
+| `source` | string | No | Automatic | Fixed text or a Home Assistant Jinja template when `show_source` is enabled |
 | `decimals` | number | No | `1` | Decimal precision from `0` to `3` |
 | `tap_action` | object | No | `more-info` | Action to run on tap |
 | `hold_action` | object | No |  | Action to run on hold |
 | `double_tap_action` | object | No |  | Action to run on double tap |
 
+### Select the UV reading
+
+A numeric sensor works directly. For a weather entity, the card reads its current `uv_index` attribute automatically.
+
+```yaml
+type: custom:uv-index-card-plus
+entity: weather.home
+layout: compact
+show_source: true
+```
+
+Set **UV attribute** to read a specific field, for example on a weather station that stores the UV index as `uvi`.
+
+```yaml
+type: custom:uv-index-card-plus
+entity: sensor.garden_station
+attribute: uvi
+```
+
+A configured attribute always takes precedence. Missing attributes, unavailable or unknown entities, negative readings, nonfinite values and text such as `4.5 UV` display `N/A`. Zero and readings above 11 are valid. Risk uses the original value before display rounding. Choose a current UV index, separate from irradiance, risk descriptions and forecast maxima.
+
 ### Show the UV provider
 
-Enable **Show source** to display the sensor's `source` attribute. If the sensor switches between providers, the label follows the active provider.
+Enable **Show source** to display the active provider. Automatic detection checks the entity's `source` attribute first, then its integration name in the Home Assistant registry, then its full `attribution` text. The card hides the label if none are available.
 
 ```yaml
 type: custom:uv-index-card-plus
@@ -180,7 +202,7 @@ source: >-
 
 You can also reference another entity with `source: "{{ states('sensor.uv_provider') }}"`. Home Assistant renders the template and updates the label when its dependencies change. The card displays the result as plain text.
 
-While the template loads, or if it fails or returns a blank or unavailable value, the card falls back to the UV sensor's `source` attribute. The line stays hidden when the UV reading is unavailable or there is no usable label.
+While the template loads, or if it fails or returns a blank or unavailable value, the card falls back to automatic source detection. The line stays hidden when the UV reading is unavailable or there is no usable label.
 
 Full and compact layouts place the provider below the readings. Icon layout centers it below the pyramid and any enabled text. Leave it off for small badges with a fixed height.
 

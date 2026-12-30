@@ -33,6 +33,11 @@ console.info(
 
 type UVRisk = 'low' | 'moderate' | 'high' | 'very_high' | 'extreme';
 
+// The helper library predates the frontend's entity registry display entries.
+type CardHass = HomeAssistant & {
+  entities?: Record<string, { platform?: string }>;
+};
+
 interface SourceSubscription {
   connection: HomeAssistant['connection'];
   template: string;
@@ -61,7 +66,7 @@ export class UVIndexCardPlus extends LitElement {
     };
   }
 
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @property({ attribute: false }) public hass!: CardHass;
 
   @state() private config!: UVIndexCardPlusConfig;
 
@@ -103,10 +108,14 @@ export class UVIndexCardPlus extends LitElement {
       return false;
     }
 
-    const oldHass = changedProps.get('hass') as HomeAssistant | undefined;
+    const oldHass = changedProps.get('hass') as CardHass | undefined;
+    const entity = this.config.entity;
     return (
       changedProps.has('_renderedSource') ||
       oldHass?.connection !== this.hass.connection ||
+      (this.config.show_source === true && !!entity &&
+        (oldHass?.entities?.[entity]?.platform !== this.hass.entities?.[entity]?.platform ||
+          oldHass?.localize !== this.hass.localize)) ||
       hasConfigOrEntityChanged(this, changedProps, false)
     );
   }
@@ -185,9 +194,15 @@ export class UVIndexCardPlus extends LitElement {
       return this._showWarning(localize('common.invalid_configuration', '', '', this.config.language));
     }
 
-    const uvIndex = this._parseUvIndex(entityState.state);
+    const { state, attributes } = entityState;
+    const attribute = this.config.attribute?.trim() || (entityId.startsWith('weather.') ? 'uv_index' : '');
+    const unavailable = state === 'unavailable' || state === 'unknown';
+    const raw = attribute ? attributes[attribute] : state;
+    const uvIndex = unavailable || (!attribute && attributes.device_class === 'irradiance')
+      ? undefined
+      : this._parseUvIndex(raw);
 
-    const source = uvIndex === undefined ? nothing : this._renderSource(entityState.attributes.source);
+    const source = uvIndex === undefined ? nothing : this._renderSource(entityId, attributes);
     const layout = this._layout;
 
     if (layout === 'compact') {
@@ -201,18 +216,29 @@ export class UVIndexCardPlus extends LitElement {
     return this._renderCard(this._renderFull(uvIndex, source), 'full');
   }
 
-  private _renderSource(attribute: unknown): TemplateResult | typeof nothing {
+  private _integrationName(entityId: string): string {
+    const platform = this.hass.entities?.[entityId]?.platform;
+    if (!platform) return '';
+
+    // Use compact provider names even when the translated integration title is long.
+    if (platform === 'met') return 'Met.no';
+    if (platform === 'openweathermap') return 'OpenWeatherMap';
+    return sourceLabel(this.hass.localize?.(`component.${platform}.title`));
+  }
+
+  private _renderSource(entityId: string, attributes: Record<string, unknown>): TemplateResult | typeof nothing {
     if (this.config.show_source !== true) {
       return nothing;
     }
 
     const override = this._sourceTemplate ? this._renderedSource : this._sourceOverride;
-    const source = override || sourceLabel(attribute);
+    const provider = override || sourceLabel(attributes.source) || this._integrationName(entityId);
+    const source = provider || sourceLabel(attributes.attribution);
     if (!source) {
       return nothing;
     }
 
-    return html`<div class="source" title=${source}>${source}</div>`;
+    return html`<div class="source" ?data-attribution=${!provider} title=${source}>${source}</div>`;
   }
 
   private get _layout(): UVIndexCardPlusLayout {
@@ -235,18 +261,15 @@ export class UVIndexCardPlus extends LitElement {
     return Math.max(0, Math.min(3, Math.round(decimals)));
   }
 
-  private _parseUvIndex(rawState: string): number | undefined {
-    if (rawState === 'unknown' || rawState === 'unavailable' || rawState === '') {
-      return undefined;
-    }
+  private _parseUvIndex(raw: unknown): number | undefined {
+    if (typeof raw === 'number') return Number.isFinite(raw) && raw >= 0 ? raw : undefined;
+    if (typeof raw !== 'string') return undefined;
 
-    const value = Number.parseFloat(rawState);
-
-    if (!Number.isFinite(value)) {
-      return undefined;
-    }
-
-    return Math.max(0, value);
+    // Require a complete decimal value. Never treat a numeric prefix or a blank as a reading.
+    const text = raw.trim();
+    if (!/^\+?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(text)) return undefined;
+    const value = Number(text);
+    return Number.isFinite(value) ? value : undefined;
   }
 
   private _renderCard(content: TemplateResult, layout: UVIndexCardPlusLayout): TemplateResult {
@@ -532,6 +555,11 @@ export class UVIndexCardPlus extends LitElement {
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
+      }
+
+      .source[data-attribution] {
+        white-space: normal;
+        overflow-wrap: anywhere;
       }
 
       .layout-icon .source {

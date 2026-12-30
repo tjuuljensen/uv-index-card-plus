@@ -21,6 +21,7 @@ export interface UVIndexCardPlusConfig extends LovelaceCardConfig {
   show_error?: boolean;
   test_gui?: boolean;
   entity?: string;
+  attribute?: string;
   language?: string;
   layout?: UVIndexCardPlusLayout;
   show_name?: boolean;
