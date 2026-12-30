@@ -23,6 +23,7 @@ import { CARD_TYPE, CARD_VERSION, EDITOR_TYPE } from './const';
 import { localize } from './localize/localize';
 import type { UVIndexCardPlusConfig, UVIndexCardPlusLayout } from './types';
 
+import { Direction, direction, formatTime, readingTime, TrendWindow, uvValue } from './uv-details';
 import './editor';
 
 console.info(
@@ -38,7 +39,9 @@ type CardHass = HomeAssistant & {
   entities?: Record<string, { platform?: string }>;
 };
 
-interface SourceSubscription {
+type TemplateKey = 'source' | 'time' | 'trend';
+
+interface TemplateSubscription {
   connection: HomeAssistant['connection'];
   template: string;
   entity: string;
@@ -62,6 +65,8 @@ export class UVIndexCardPlus extends LitElement {
       show_index: true,
       show_risk: true,
       show_source: false,
+      show_timestamp: false,
+      show_trend: false,
       decimals: 1,
     };
   }
@@ -70,9 +75,14 @@ export class UVIndexCardPlus extends LitElement {
 
   @state() private config!: UVIndexCardPlusConfig;
 
-  @state() private _renderedSource = '';
+  @state() private _revision = 0;
 
-  private _sourceSubscription?: SourceSubscription;
+  private readonly _subscriptions = new Map<TemplateKey, TemplateSubscription>();
+  private readonly _results: Partial<Record<TemplateKey, string>> = {};
+  private readonly _window = new TrendWindow();
+  private _value?: number;
+  private _trend?: Direction;
+  private _timer?: number;
 
   public connectedCallback(): void {
     super.connectedCallback();
@@ -82,7 +92,9 @@ export class UVIndexCardPlus extends LitElement {
 
   public disconnectedCallback(): void {
     super.disconnectedCallback();
-    this._stopSourceTemplate();
+    this._subscriptions.forEach((_, key) => this._stopTemplate(key));
+    this._window.reset();
+    this._tick(false);
   }
 
   public setConfig(config: UVIndexCardPlusConfig): void {
@@ -111,7 +123,9 @@ export class UVIndexCardPlus extends LitElement {
     const oldHass = changedProps.get('hass') as CardHass | undefined;
     const entity = this.config.entity;
     return (
-      changedProps.has('_renderedSource') ||
+      changedProps.has('_revision') ||
+      oldHass?.locale !== this.hass.locale ||
+      oldHass?.config?.time_zone !== this.hass.config?.time_zone ||
       oldHass?.connection !== this.hass.connection ||
       (this.config.show_source === true && !!entity &&
         (oldHass?.entities?.[entity]?.platform !== this.hass.entities?.[entity]?.platform ||
@@ -129,55 +143,115 @@ export class UVIndexCardPlus extends LitElement {
     return /\{[\{%#]/.test(source) ? source : '';
   }
 
-  protected willUpdate(): void {
+  private _syncTemplate(key: TemplateKey, template?: string): void {
     const { connection } = this.hass;
     const { entity } = this.config;
-    const template = this._sourceTemplate;
-    const current = this._sourceSubscription;
+    const current = this._subscriptions.get(key);
     if (current && current.connection === connection && current.template === template && current.entity === entity) {
       return;
     }
-
-    this._stopSourceTemplate();
+    this._stopTemplate(key);
     if (this.isConnected && connection && template && entity) {
-      const subscription = { connection, template, entity };
-      this._sourceSubscription = subscription;
-      void this._subscribeSourceTemplate(subscription);
+      const sub = { connection, template, entity };
+      this._subscriptions.set(key, sub);
+      void this._subscribeTemplate(key, sub);
     }
   }
 
-  private async _subscribeSourceTemplate(subscription: SourceSubscription): Promise<void> {
-    const { connection, template, entity } = subscription;
+  private async _subscribeTemplate(key: TemplateKey, sub: TemplateSubscription): Promise<void> {
+    const { connection, template, entity } = sub;
+    const update = (result: string) => {
+      if (this._subscriptions.get(key) === sub && this._results[key] !== result) {
+        this._results[key] = result;
+        this._revision++;
+      }
+    };
     try {
-      const unsubscribe = await connection.subscribeMessage<{ result?: string; error?: string }>(
-        (event) => {
-          if (this._sourceSubscription === subscription) {
-            this._renderedSource = event.error ? '' : sourceLabel(event.result);
-          }
-        },
+      const unsubscribe = await connection.subscribeMessage<{ result?: string | number; error?: string }>(
+        event => update(event.error ? '' : sourceLabel(String(event.result ?? ''))),
         { type: 'render_template', template, variables: { config: { entity } }, report_errors: true },
       );
-
-      // The card may have been removed or reconfigured before HA acknowledged the subscription.
-      if (this._sourceSubscription === subscription) {
-        subscription.unsubscribe = unsubscribe;
-      } else {
-        await unsubscribe();
-      }
+      if (this._subscriptions.get(key) === sub) sub.unsubscribe = unsubscribe;
+      else await unsubscribe();
     } catch {
-      // A rejected template should never replace the UV reading with an error.
-      if (this._sourceSubscription === subscription) this._renderedSource = '';
+      update('');
     }
   }
 
-  private _stopSourceTemplate(): void {
-    const current = this._sourceSubscription;
-    this._sourceSubscription = undefined;
-    this._renderedSource = '';
-    // A closed connection may already have removed the subscription.
+  private _stopTemplate(key: TemplateKey): void {
+    const current = this._subscriptions.get(key);
+    this._subscriptions.delete(key);
+    delete this._results[key];
     current?.unsubscribe?.().catch(() => undefined);
   }
 
+  private _tick(enabled: boolean): void {
+    if (enabled && this._timer === undefined) {
+      this._timer = window.setInterval(() => { this._revision++; }, 60000);
+    } else if (!enabled && this._timer !== undefined) {
+      window.clearInterval(this._timer);
+      this._timer = undefined;
+    }
+  }
+
+  protected willUpdate(): void {
+    const config = this.config;
+    const entity = config.entity && this.hass.states[config.entity];
+    const attribute = config.attribute?.trim() || (config.entity?.startsWith('weather.') ? 'uv_index' : '');
+    this._value = entity ? uvValue(entity.state, entity.attributes, attribute) : undefined;
+    const valid = this.isConnected && this._value !== undefined;
+    this._syncTemplate('source', valid ? this._sourceTemplate : '');
+    this._syncTemplate('time', valid && config.show_timestamp ? config.timestamp_template?.trim() : '');
+    this._syncTemplate('trend', valid && config.show_trend ? config.trend_template?.trim() : '');
+
+    this._trend = undefined;
+    let automatic = false;
+    if (valid && entity && config.show_trend && this._value !== undefined) {
+      const threshold = Number.isFinite(config.trend_threshold) && Number(config.trend_threshold) >= 0
+        ? Number(config.trend_threshold) : 0.1;
+      const attr = config.trend_attribute?.trim();
+      this._trend = direction(this._results.trend, threshold)
+        ?? direction(attr && entity.attributes[attr], threshold)
+        ?? direction(entity.attributes.trend, threshold);
+      const pending = this._subscriptions.has('trend') && this._results.trend === undefined;
+      if (!this._trend && !pending) {
+        automatic = true;
+        this._window.observe(this.hass, config, attribute, this._value, () => { this._revision++; });
+        this._trend = this._window.trend(threshold);
+      }
+    }
+    if (!valid && config.show_trend) this._window.interrupt();
+    else if (!automatic) this._window.reset();
+    this._tick(automatic || (valid && !!config.show_timestamp && config.timestamp_format === 'relative'));
+  }
+
+  private _arrow(): TemplateResult | typeof nothing {
+    if (!this._trend) return nothing;
+    const label = localize('uv_details.' + this._trend, '', '', this.config.language);
+    const angle = this._trend === 'rising' ? -45 : this._trend === 'falling' ? 45 : 0;
+    return html`<span class="trend" role="img" aria-label=${label} title=${label}>
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2"
+        stroke-linecap="round" stroke-linejoin="round">
+        <path transform=${'rotate(' + angle + ' 12 12)'} d="M3 12 H21 M13 4 L21 12 L13 20"></path>
+      </svg>
+    </span>`;
+  }
+
+  private _time(): TemplateResult | typeof nothing {
+    if (!this.config.show_timestamp || !this.config.entity) return nothing;
+    const value = readingTime(this.hass.states[this.config.entity], this.config, this._results.time);
+    if (!value) return nothing;
+    const { text, full } = formatTime(value.ms, this.hass, this.config.timestamp_format);
+    const label = localize('uv_details.' + value.kind, '', '', this.config.language) + ' ' + full;
+    return html`<time datetime=${new Date(value.ms).toISOString()} title=${label} aria-label=${label}>${text}</time>`;
+  }
+
+  private _details(entityId: string, attrs: Record<string, unknown>): TemplateResult | typeof nothing {
+    const source = this._renderSource(entityId, attrs);
+    const time = this._time();
+    if (source === nothing && time === nothing) return nothing;
+    return html`<div class="details">${source}${time}</div>`;
+  }
   protected render(): TemplateResult | void {
     if (this.config.show_warning) {
       return this._showWarning(localize('common.show_warning', '', '', this.config.language));
@@ -194,15 +268,8 @@ export class UVIndexCardPlus extends LitElement {
       return this._showWarning(localize('common.invalid_configuration', '', '', this.config.language));
     }
 
-    const { state, attributes } = entityState;
-    const attribute = this.config.attribute?.trim() || (entityId.startsWith('weather.') ? 'uv_index' : '');
-    const unavailable = state === 'unavailable' || state === 'unknown';
-    const raw = attribute ? attributes[attribute] : state;
-    const uvIndex = unavailable || (!attribute && attributes.device_class === 'irradiance')
-      ? undefined
-      : this._parseUvIndex(raw);
-
-    const source = uvIndex === undefined ? nothing : this._renderSource(entityId, attributes);
+    const uvIndex = this._value;
+    const source = uvIndex === undefined ? nothing : this._details(entityId, entityState.attributes);
     const layout = this._layout;
 
     if (layout === 'compact') {
@@ -231,14 +298,17 @@ export class UVIndexCardPlus extends LitElement {
       return nothing;
     }
 
-    const override = this._sourceTemplate ? this._renderedSource : this._sourceOverride;
+    const override = this._sourceTemplate ? this._results.source : this._sourceOverride;
     const provider = override || sourceLabel(attributes.source) || this._integrationName(entityId);
     const source = provider || sourceLabel(attributes.attribution);
     if (!source) {
       return nothing;
     }
 
-    return html`<div class="source" ?data-attribution=${!provider} title=${source}>${source}</div>`;
+    const text = this._layout === 'icon' && source === 'OpenWeatherMap'
+      ? html`<span class="long-name">OpenWeatherMap</span><span class="short-name"></span>`
+      : source;
+    return html`<div class="source" ?data-attribution=${!provider} title=${source}>${text}</div>`;
   }
 
   private get _layout(): UVIndexCardPlusLayout {
@@ -259,17 +329,6 @@ export class UVIndexCardPlus extends LitElement {
     }
 
     return Math.max(0, Math.min(3, Math.round(decimals)));
-  }
-
-  private _parseUvIndex(raw: unknown): number | undefined {
-    if (typeof raw === 'number') return Number.isFinite(raw) && raw >= 0 ? raw : undefined;
-    if (typeof raw !== 'string') return undefined;
-
-    // Require a complete decimal value. Never treat a numeric prefix or a blank as a reading.
-    const text = raw.trim();
-    if (!/^\+?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(text)) return undefined;
-    const value = Number(text);
-    return Number.isFinite(value) ? value : undefined;
   }
 
   private _renderCard(content: TemplateResult, layout: UVIndexCardPlusLayout): TemplateResult {
@@ -300,12 +359,12 @@ export class UVIndexCardPlus extends LitElement {
     return html`
       <div class="full-card card-content">
         <div class="full-pyramid">${this._renderPyramid(uvIndex)}</div>
-        <div class="full-content" ?hidden=${!showIndex && !showRisk && source === nothing}>
-          ${showIndex
+        <div class="full-content" ?hidden=${!showIndex && !showRisk && !this._trend && source === nothing}>
+          ${showIndex || this._trend
             ? html`
                 <div class="full-row">
                   <span class="label">${localize('common.uv_index', '', '', this.config.language)}</span><br />
-                  <span class="value">${this._formatUvIndex(uvIndex)}</span>
+                  <span class="value">${showIndex ? this._formatUvIndex(uvIndex) : nothing}${this._arrow()}</span>
                 </div>
               `
             : nothing}
@@ -333,7 +392,9 @@ export class UVIndexCardPlus extends LitElement {
       <div class="compact-card">
         <div class="compact-content">
           ${showName ? html`<div class="compact-name">${this.config.name || 'UV Index'}</div>` : nothing}
-          ${showIndex ? html`<div class="compact-index">${this._formatUvIndex(uvIndex)}</div>` : nothing}
+          ${showIndex || this._trend
+            ? html`<div class="compact-index">${showIndex ? this._formatUvIndex(uvIndex) : nothing}${this._arrow()}</div>`
+            : nothing}
           ${showRisk ? html`<div class="compact-risk">${this._riskText(risk)}</div>` : nothing}
           ${source}
         </div>
@@ -347,22 +408,24 @@ export class UVIndexCardPlus extends LitElement {
     const showName = this._showNameForLayout('icon');
     const showIndex = this._showIndexForLayout('icon');
     const showRisk = this._showRiskForLayout('icon');
-    const showText = showName || showIndex || showRisk;
+    const showText = showName || showIndex || showRisk || this._trend || source !== nothing;
 
     return html`
-      <div class="icon-card">
+      <div class=${source === nothing ? 'icon-card' : 'icon-card with-details'}>
         ${showText
           ? html`
               <div class="icon-content">
                 ${showName ? html`<div class="icon-name">${this.config.name || 'UV Index'}</div>` : nothing}
-                ${showIndex ? html`<div class="icon-index">${this._formatUvIndex(uvIndex)}</div>` : nothing}
+                ${showIndex || this._trend
+                  ? html`<div class="icon-index">${showIndex ? this._formatUvIndex(uvIndex) : nothing}${this._arrow()}</div>`
+                  : nothing}
                 ${showRisk ? html`<div class="icon-risk">${this._riskText(risk)}</div>` : nothing}
+                ${source}
               </div>
             `
           : nothing}
         <div class="icon-pyramid">${this._renderPyramid(uvIndex)}</div>
       </div>
-      ${source}
     `;
   }
 
@@ -547,11 +610,20 @@ export class UVIndexCardPlus extends LitElement {
         margin-top: 8px;
       }
 
-      .source {
+      .details {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 0 5px;
         margin-top: 4px;
         color: var(--secondary-text-color);
         font-size: 12px;
         line-height: 16px;
+      }
+
+      .source {
+        min-width: 0;
+        max-width: 100%;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -562,12 +634,51 @@ export class UVIndexCardPlus extends LitElement {
         overflow-wrap: anywhere;
       }
 
-      .layout-icon .source {
-        margin-top: 0;
-        padding: 0 8px 8px;
-        font-size: 11px;
-        line-height: 14px;
-        text-align: center;
+      time {
+        font-variant-numeric: tabular-nums;
+        overflow-wrap: anywhere;
+      }
+
+      .source + time::before {
+        content: '\\00b7';
+        margin-inline-end: 5px;
+      }
+
+      .trend {
+        display: inline-flex;
+        vertical-align: middle;
+        color: var(--secondary-text-color);
+        line-height: 1;
+        margin-inline-start: 4px;
+      }
+
+      .trend svg { width: 17px; height: 17px; }
+      .compact-index .trend svg { width: 22px; height: 22px; }
+      .icon-index .trend svg { width: 15px; height: 15px; }
+      .layout-icon .details { font-size: 11px; line-height: 13px; margin-top: 2px; }
+
+      .icon-card.with-details {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) clamp(36px, 40%, 64px);
+        padding: 6px 8px;
+        gap: 5px;
+      }
+
+      .with-details .icon-content { min-width: 0; max-width: none; }
+      .with-details .icon-index { font-size: 20px; }
+      .with-details .icon-risk { color: var(--primary-text-color); }
+
+      .short-name { display: none; }
+      .layout-icon { container-type: inline-size; }
+      @container (max-width: 179px) {
+        .with-details .long-name { display: none; }
+        .with-details .short-name { display: inline; }
+        .with-details .short-name::after { content: 'OWM'; }
+      }
+      @container (max-width: 132px) {
+        .with-details .icon-index { font-size: 18px; }
+        .with-details .details { display: grid; grid-template-columns: minmax(0, 1fr); }
+        .with-details .source + time::before { content: none; }
       }
 
       .label {

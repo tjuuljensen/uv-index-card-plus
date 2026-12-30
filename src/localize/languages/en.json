@@ -7,6 +7,14 @@
     "uv_index": "UV Index",
     "uv_risk": "UV Risk"
   },
+  "uv_details": {
+    "measured": "Measured",
+    "updated": "Updated",
+    "changed": "Changed",
+    "rising": "UV rising",
+    "stable": "UV stable",
+    "falling": "UV falling"
+  },
   "uv_levels": {
     "low": "Low",
     "moderate": "Moderate",

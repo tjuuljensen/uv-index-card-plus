@@ -126,6 +126,87 @@
     await Promise.resolve();
     card.remove();
     check(subscriptions[4].stopped, 'Unsubscribe on removal');
+    const details = { layout: 'compact', show_trend: true, show_timestamp: true };
+    const arrow = () => card.shadowRoot.querySelector('.trend')?.title;
+    const clock = () => card.shadowRoot.querySelector('time');
+    const now = Date.now();
+    const ago = minutes => new Date(now - minutes * 60000).toISOString();
+    const reading = (value, minutes, source = 'DMI', extra = {}) => ({
+      state: value, last_updated: ago(minutes), last_changed: ago(minutes + 1),
+      attributes: { source, ...extra },
+    });
+    const setReading = async data => {
+      card.hass = { ...card.hass, states: { [entity]: data } };
+      await card.updateComplete;
+    };
+    const rows = [
+      { s: '8', a: { source: 'Another provider' }, lu: (now - 2400000) / 1000 },
+      { s: '0.2', a: { source: 'DMI' }, lu: (now - 1200000) / 1000 },
+    ];
+    let queries = 0;
+    const historyConnection = {
+      ...connection,
+      async sendMessagePromise(msg) {
+        queries++;
+        check(msg.type === 'history/history_during_period' && !msg.no_attributes, 'History request');
+        return { [entity]: rows };
+      },
+    };
+    card.hass = { connection: historyConnection, states: { [entity]: reading('0.3', 1, 'DMI',
+      { trend: 'stable', measured_time: '2026-01-02T12:40:00Z' }) },
+      locale: { language: 'en-GB', time_format: '24' }, config: { time_zone: 'Europe/Copenhagen' } };
+    document.body.append(card);
+    await configure('', details);
+    check(arrow() === 'UV stable' && !queries, 'Use native trend without requesting history');
+    check(clock().textContent === '13:40' && clock().title.startsWith('Measured'), 'Measured time in HA timezone');
+    await configure('', { ...details, timestamp_attribute: 'last_changed', timestamp_format: 'datetime' });
+    check(clock().dateTime === ago(2) && clock().title.startsWith('Changed'), 'Explicit last change');
+    await configure('', { ...details, timestamp_attribute: 'last_updated', timestamp_format: 'relative' });
+    check(clock().title.startsWith('Updated') && clock().textContent.includes('ago'), 'Relative update time');
+    await configure('', { ...details, timestamp_template: '{{ now() }}', trend_template: '{{ -0.3 }}' });
+    const [ts, tr] = subscriptions.slice(-2);
+    ts.start();
+    tr.start();
+    ts.callback({ result: '2026-01-02T09:10:00+01:00' });
+    tr.callback({ result: '-0.3' });
+    await card.updateComplete;
+    check(arrow() === 'UV falling' && clock().textContent === '09:10', 'Both templates override native data');
+    ts.callback({ error: 'Invalid timestamp' });
+    tr.callback({ result: 'unknown' });
+    await card.updateComplete;
+    check(arrow() === 'UV stable' && clock().textContent === '13:40', 'Invalid template falls back to native');
+    await configure('', details);
+    check(ts.stopped && tr.stopped, 'Both template subscriptions released');
+    await setReading(reading('0.3', 1));
+    const other = document.createElement('uv-index-card-plus');
+    other.hass = card.hass;
+    other.setConfig({ entity, ...details });
+    document.body.append(other);
+    await new Promise(resolve => setTimeout(resolve, 10));
+    check(queries === 1 && arrow() === 'UV rising' && other.shadowRoot.querySelector('.trend'),
+      'Two cards share one history request at the exact threshold');
+    other.remove();
+    await configure('', { ...details, trend_threshold: 0.2 });
+    check(arrow() === 'UV stable', 'Custom threshold');
+    await setReading(reading('4.0', 0.7, 'Met.no'));
+    check(!arrow(), 'No comparison across providers');
+    await setReading(reading('3.0', 0.5, 'Met.no'));
+    check(arrow() === 'UV falling', 'Live comparison after provider change');
+    await setReading(reading('unavailable', 0.4, 'Met.no'));
+    check(!arrow() && !clock(), 'Unavailable suppresses details');
+    await setReading(reading('2.1', 0.3, 'Met.no'));
+    check(!arrow(), 'Start over after missing data');
+    await setReading(reading('2.2', 0.2, 'Met.no', { custom_direction: 'increasing', observed: 1700000000 }));
+    await configure('', { ...details, trend_attribute: 'custom_direction', timestamp_attribute: 'observed' });
+    check(arrow() === 'UV rising' && clock().dateTime === '2023-11-14T22:13:20.000Z', 'Custom attributes and epoch');
+    await configure('', { ...details, layout: 'icon', show_index: true, show_risk: true, trend_attribute: 'custom_direction' });
+    card.style.width = '156px';
+    check(card.shadowRoot.querySelector('.icon-content time') && card.shadowRoot.querySelector('.icon-content .source')
+      && card.shadowRoot.querySelector('.icon-index .trend'), 'All icon details are on the left');
+    check(card.shadowRoot.querySelector('.icon-card').getBoundingClientRect().height === 80, 'Compact icon height');
+    await configure('', { layout: 'compact' });
+    check(!arrow() && !clock(), 'Both details default off');
+    card.remove();
     result.textContent = 'Passed';
   } catch (error) {
     result.textContent = 'Failed: ' + error.message;

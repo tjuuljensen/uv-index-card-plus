@@ -29,6 +29,15 @@ export interface UVIndexCardPlusConfig extends LovelaceCardConfig {
   show_risk?: boolean;
   show_source?: boolean;
   source?: string;
+  show_timestamp?: boolean;
+  timestamp_attribute?: string;
+  timestamp_template?: string;
+  timestamp_format?: 'time' | 'datetime' | 'relative';
+  show_trend?: boolean;
+  trend_attribute?: string;
+  trend_template?: string;
+  trend_period?: number;
+  trend_threshold?: number;
   decimals?: number;
   tap_action?: ActionConfig;
   hold_action?: ActionConfig;

@@ -149,6 +149,15 @@ The icon layout hides text by default. When switching layouts in the visual edit
 | `show_risk` | boolean | No | `true` for `full` and `compact`, `false` for `icon` | Show the localized risk label |
 | `show_source` | boolean | No | `false` | Show the provider of the current reading |
 | `source` | string | No | Automatic | Fixed text or a Home Assistant Jinja template when `show_source` is enabled |
+| `show_timestamp` | boolean | No | `false` | Display the reading time or entity update time |
+| `timestamp_format` | string | No | `time` | `time`, `datetime` or `relative` |
+| `timestamp_attribute` | string | No | Automatic | Measurement attribute, `last_updated` or `last_changed` |
+| `timestamp_template` | string | No | None | Jinja expression returning an ISO date and time or Unix timestamp |
+| `show_trend` | boolean | No | `false` | Show the UV direction beside the reading |
+| `trend_attribute` | string | No | Automatic | Entity attribute containing a direction or signed UV change |
+| `trend_template` | string | No | None | Jinja expression returning a direction or signed UV change |
+| `trend_period` | number | No | `60` | History window in minutes, from 1 to 1440 |
+| `trend_threshold` | number | No | `0.1` | Minimum absolute change in UV index for a rising or falling arrow |
 | `decimals` | number | No | `1` | Decimal precision from `0` to `3` |
 | `tap_action` | object | No | `more-info` | Action to run on tap |
 | `hold_action` | object | No |  | Action to run on hold |
@@ -204,7 +213,41 @@ You can also reference another entity with `source: "{{ states('sensor.uv_provid
 
 While the template loads, or if it fails or returns a blank or unavailable value, the card falls back to automatic source detection. The line stays hidden when the UV reading is unavailable or there is no usable label.
 
-Full and compact layouts place the provider below the readings. Icon layout centers it below the pyramid and any enabled text. Leave it off for small badges with a fixed height.
+Full and compact layouts show the provider and time together below the reading. The icon layout keeps all text to the left of the pyramid and shortens OpenWeatherMap to OWM on narrow cards.
+
+### Reading time and UV trend
+
+Enable either option independently. A standard weather entity or UV sensor needs no extra helpers.
+
+```yaml
+type: custom:uv-index-card-plus
+entity: weather.home
+layout: compact
+show_source: true
+show_timestamp: true
+timestamp_format: relative
+show_trend: true
+```
+
+The card tries the timestamp template, the configured attribute, `measured_time`, then Home Assistant's `last_updated`. Set `timestamp_attribute: last_changed` to use the entity's last state change. The tooltip distinguishes measurement, update and state change times. An update can reflect unrelated weather attributes. Use an ISO date and time with a UTC offset or a Unix timestamp in seconds or milliseconds. Relative times refresh every minute.
+
+The arrow shows rising, stable or falling UV. The card tries the trend template, the configured attribute and then `trend`. Supply `rising`, `stable`, `falling` or a signed UV difference. A numeric change below the threshold is stable. An explicit direction takes precedence over the threshold.
+
+If none yields a direction, the card requests recent Home Assistant history once and follows live updates. Cards sharing the same entity and period reuse the request for up to five minutes. It compares the oldest and newest usable readings within the window, resetting on unavailable readings or a change of the sensor's `source`. For attribute inputs, repeated UV values during other weather updates are ignored. The arrow stays hidden until two usable samples are available. With Recorder disabled or the entity excluded, leave the card open to collect updates.
+
+For a custom sensor you can set `timestamp_attribute: measured_time` and `trend_attribute: trend` explicitly, or use templates. This example uses a helper for the direction.
+
+```yaml
+type: custom:uv-index-card-plus
+entity: sensor.test_uv_index
+layout: icon
+show_index: true
+show_risk: true
+show_timestamp: true
+timestamp_template: "{{ state_attr(config.entity, 'measured_time') }}"
+show_trend: true
+trend_template: "{{ states('input_select.helper_test_uv_trend') }}"
+```
 
 ### Layout Notes
 
@@ -248,7 +291,7 @@ npm run build
 
 The build produces `dist/uv-index-card-plus.js`. The GitHub Actions workflows check the build, validate the repository for Marketplace and bundle the card for each release.
 
-To check source labels, serve the repository locally with `python -m http.server 8000 --bind 127.0.0.1` and open [the browser tests](http://127.0.0.1:8000/tests/source-template.html). The tests use the built card and a simulated Home Assistant connection.
+To check source labels, timestamps and trends, serve the repository locally with `python -m http.server 8000 --bind 127.0.0.1` and open [the browser tests](http://127.0.0.1:8000/tests/source-template.html). The tests use the built card and a simulated Home Assistant connection.
 
 ## Credits
 

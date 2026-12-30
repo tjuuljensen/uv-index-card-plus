@@ -4,9 +4,11 @@
 
 ### Added
 
+- Optional reading time and UV trend in all layouts, with automatic detection, attribute and Jinja overrides, and visual editor controls.
+- Estimate the UV direction from recent history or live readings when the provider supplies no trend.
+- Keep the source and time beside the pyramid in the icon layout.
 - Read the current UV index from weather entities or a configurable entity attribute.
 - Use the integration name or attribution when the sensor has no source label.
-
 - Optional UV provider label in all layouts, with automatic source detection and a static text or Home Assistant Jinja override in YAML and the visual editor.
 
 ### Fixed
