@@ -44,6 +44,7 @@ export class UVIndexCardPlus extends LitElement {
       show_name: true,
       show_index: true,
       show_risk: true,
+      show_source: false,
       decimals: 1,
     };
   }
@@ -96,17 +97,32 @@ export class UVIndexCardPlus extends LitElement {
 
     const uvIndex = this._parseUvIndex(entityState.state);
 
+    const source = uvIndex === undefined ? nothing : this._renderSource(entityState.attributes.source);
     const layout = this._layout;
 
     if (layout === 'compact') {
-      return this._renderCard(this._renderCompact(uvIndex), 'compact');
+      return this._renderCard(this._renderCompact(uvIndex, source), 'compact');
     }
 
     if (layout === 'icon') {
-      return this._renderCard(this._renderIcon(uvIndex), 'icon');
+      return this._renderCard(this._renderIcon(uvIndex, source), 'icon');
     }
 
-    return this._renderCard(this._renderFull(uvIndex), 'full');
+    return this._renderCard(this._renderFull(uvIndex, source), 'full');
+  }
+
+  private _renderSource(attribute: unknown): TemplateResult | typeof nothing {
+    if (this.config.show_source !== true) {
+      return nothing;
+    }
+
+    const override = typeof this.config.source === 'string' ? this.config.source.trim() : '';
+    const source = override || (typeof attribute === 'string' ? attribute.trim() : '');
+    if (!source || (!override && /^(unknown|unavailable|none|null)$/i.test(source))) {
+      return nothing;
+    }
+
+    return html`<div class="source" title=${source}>${source}</div>`;
   }
 
   private get _layout(): UVIndexCardPlusLayout {
@@ -163,7 +179,7 @@ export class UVIndexCardPlus extends LitElement {
     `;
   }
 
-  private _renderFull(uvIndex?: number): TemplateResult {
+  private _renderFull(uvIndex: number | undefined, source: TemplateResult | typeof nothing): TemplateResult {
     const risk = uvIndex === undefined ? undefined : this._riskForIndex(uvIndex);
     const showIndex = this._showIndexForLayout('full');
     const showRisk = this._showRiskForLayout('full');
@@ -171,7 +187,7 @@ export class UVIndexCardPlus extends LitElement {
     return html`
       <div class="full-card card-content">
         <div class="full-pyramid">${this._renderPyramid(uvIndex)}</div>
-        <div class="full-content" ?hidden=${!showIndex && !showRisk}>
+        <div class="full-content" ?hidden=${!showIndex && !showRisk && source === nothing}>
           ${showIndex
             ? html`
                 <div class="full-row">
@@ -188,12 +204,13 @@ export class UVIndexCardPlus extends LitElement {
                 </div>
               `
             : nothing}
+          ${source}
         </div>
       </div>
     `;
   }
 
-  private _renderCompact(uvIndex?: number): TemplateResult {
+  private _renderCompact(uvIndex: number | undefined, source: TemplateResult | typeof nothing): TemplateResult {
     const risk = uvIndex === undefined ? undefined : this._riskForIndex(uvIndex);
     const showName = this._showNameForLayout('compact');
     const showIndex = this._showIndexForLayout('compact');
@@ -205,13 +222,14 @@ export class UVIndexCardPlus extends LitElement {
           ${showName ? html`<div class="compact-name">${this.config.name || 'UV Index'}</div>` : nothing}
           ${showIndex ? html`<div class="compact-index">${this._formatUvIndex(uvIndex)}</div>` : nothing}
           ${showRisk ? html`<div class="compact-risk">${this._riskText(risk)}</div>` : nothing}
+          ${source}
         </div>
         <div class="compact-pyramid">${this._renderPyramid(uvIndex)}</div>
       </div>
     `;
   }
 
-  private _renderIcon(uvIndex?: number): TemplateResult {
+  private _renderIcon(uvIndex: number | undefined, source: TemplateResult | typeof nothing): TemplateResult {
     const risk = uvIndex === undefined ? undefined : this._riskForIndex(uvIndex);
     const showName = this._showNameForLayout('icon');
     const showIndex = this._showIndexForLayout('icon');
@@ -231,6 +249,7 @@ export class UVIndexCardPlus extends LitElement {
           : nothing}
         <div class="icon-pyramid">${this._renderPyramid(uvIndex)}</div>
       </div>
+      ${source}
     `;
   }
 
@@ -413,6 +432,24 @@ export class UVIndexCardPlus extends LitElement {
 
       .full-row + .full-row {
         margin-top: 8px;
+      }
+
+      .source {
+        margin-top: 4px;
+        color: var(--secondary-text-color);
+        font-size: 12px;
+        line-height: 16px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .layout-icon .source {
+        margin-top: 0;
+        padding: 0 8px 8px;
+        font-size: 11px;
+        line-height: 14px;
+        text-align: center;
       }
 
       .label {

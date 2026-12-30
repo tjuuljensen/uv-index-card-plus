@@ -146,10 +146,27 @@ The icon layout hides text by default. When switching layouts in the visual edit
 | `show_name` | boolean | No | `true` for `full` and `compact`, `false` for `icon` | Show the configured name |
 | `show_index` | boolean | No | `true` for `full` and `compact`, `false` for `icon` | Show the numeric UV value |
 | `show_risk` | boolean | No | `true` for `full` and `compact`, `false` for `icon` | Show the localized risk label |
+| `show_source` | boolean | No | `false` | Show the provider of the current reading |
+| `source` | string | No | Entity's `source` attribute | Optional fixed display text when `show_source` is enabled |
 | `decimals` | number | No | `1` | Decimal precision from `0` to `3` |
 | `tap_action` | object | No | `more-info` | Action to run on tap |
 | `hold_action` | object | No |  | Action to run on hold |
 | `double_tap_action` | object | No |  | Action to run on double tap |
+
+### Show the UV provider
+
+Enable **Show source** to display the sensor's `source` attribute. If the sensor switches between providers, the label follows the active provider.
+
+```yaml
+type: custom:uv-index-card-plus
+entity: sensor.current_uv_index
+layout: compact
+show_source: true
+```
+
+For a single provider, set **Source override** to fixed text such as `source: "Garden station"`. This only changes the label. Leave it blank for automatic updates. The card hides the line when the UV reading is unavailable or there is no usable label.
+
+Full and compact layouts place the provider below the readings. Icon layout centers it below the pyramid and any enabled text. Leave it off for small badges with a fixed height.
 
 ### Layout Notes
 

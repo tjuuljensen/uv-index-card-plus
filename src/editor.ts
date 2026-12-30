@@ -111,6 +111,11 @@ export class UVIndexCardPlusEditor extends LitElement implements LovelaceCardEdi
           boolean: {},
         },
       },
+      {
+        name: 'show_source',
+        selector: { boolean: {} },
+      },
+      ...(this._config?.show_source ? [{ name: 'source', selector: { text: {} } }] : []),
     ];
   }
 
@@ -124,6 +129,8 @@ export class UVIndexCardPlusEditor extends LitElement implements LovelaceCardEdi
       show_name: this._config?.show_name ?? this._layout !== 'icon',
       show_index: this._config?.show_index ?? this._layout !== 'icon',
       show_risk: this._config?.show_risk ?? this._layout !== 'icon',
+      show_source: this._config?.show_source ?? false,
+      source: this._config?.source || '',
     };
   }
 
@@ -145,6 +152,10 @@ export class UVIndexCardPlusEditor extends LitElement implements LovelaceCardEdi
         return 'Show index';
       case 'show_risk':
         return 'Show risk';
+      case 'show_source':
+        return 'Show source';
+      case 'source':
+        return 'Source override (leave blank for automatic)';
       default:
         return schema.name;
     }
@@ -167,6 +178,10 @@ export class UVIndexCardPlusEditor extends LitElement implements LovelaceCardEdi
 
     if (!nextConfig.name) {
       delete nextConfig.name;
+    }
+
+    if (!nextConfig.source?.trim()) {
+      delete nextConfig.source;
     }
 
     if (!nextConfig.language) {

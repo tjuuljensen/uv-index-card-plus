@@ -26,6 +26,8 @@ export interface UVIndexCardPlusConfig extends LovelaceCardConfig {
   show_name?: boolean;
   show_index?: boolean;
   show_risk?: boolean;
+  show_source?: boolean;
+  source?: string;
   decimals?: number;
   tap_action?: ActionConfig;
   hold_action?: ActionConfig;
