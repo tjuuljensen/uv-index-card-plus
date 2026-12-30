@@ -15,7 +15,13 @@ export const REPORT_TEMPLATE = "{% set s = states[config.entity] %}{{ s.last_rep
 const reports = new WeakMap<Connection, Map<string, Report>>();
 
 async function start(connection: Connection, entity: string, report: Report): Promise<void> {
+  let latest = -Infinity;
   const notify = (value: string) => {
+    const ms = Date.parse(value);
+    if (Number.isFinite(ms)) {
+      if (ms < latest || ms > Date.now()) return;
+      latest = ms;
+    }
     report.value = value;
     report.listeners.forEach(listener => listener(value));
   };

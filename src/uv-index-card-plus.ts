@@ -213,13 +213,14 @@ export class UVIndexCardPlus extends LitElement {
     const showTime = valid && config.show_timestamp;
     const pendingTime = this._subscriptions.has('time') && this._results.time === undefined;
     let needsReport = false;
-    this._readingTime = showTime && entity ? readingTime(entity, config, this._results.time, () => {
-      if (pendingTime) return undefined;
+    const report = () => {
       needsReport = true;
       this._syncTemplate('report', REPORT_TEMPLATE);
       return this._results.report;
-    }) : undefined;
-    if (!needsReport) this._stopTemplate('report');
+    };
+    this._readingTime = showTime && entity
+      ? readingTime(entity, config, this._results.time, () => pendingTime ? undefined : report())
+      : undefined;
 
     this._trend = undefined;
     let automatic = false;
@@ -233,10 +234,11 @@ export class UVIndexCardPlus extends LitElement {
       const pending = this._subscriptions.has('trend') && this._results.trend === undefined;
       if (!this._trend && !pending) {
         automatic = true;
-        this._window.observe(this.hass, config, attribute, this._value, () => { this._revision++; });
+        this._window.observe(this.hass, config, attribute, this._value, report, () => { this._revision++; });
         this._trend = this._window.trend(threshold);
       }
     }
+    if (!needsReport) this._stopTemplate('report');
     if (!valid && config.show_trend) this._window.interrupt();
     else if (!automatic) this._window.reset();
     this._tick(automatic || (valid && !!config.show_timestamp && config.timestamp_format === 'relative'));

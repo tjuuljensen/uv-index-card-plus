@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Changed
+
+- Compare UV readings over 90 minutes by default. Existing explicit periods still apply.
+- Count unchanged UV values from distinct reports, including weather attributes. Automatic trends share report subscriptions with the timestamp display and work with the time hidden.
+
 ### Added
 
 - Detect provider report times and support `timestamp_attribute: last_reported` for sensors that repeat the same UV value.

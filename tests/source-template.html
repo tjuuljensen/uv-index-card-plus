@@ -276,7 +276,153 @@
     check(clock().dateTime === ago(60), 'Rejected subscription falls back to update time');
     await configure('', {});
     check(!clock(), 'Disable timestamp again');
+    const trendOnly = { layout: 'compact', show_trend: true };
+    const pause = async () => new Promise(resolve => setTimeout(resolve, 0));
+    const sendReport = async (subscription, minutes) => {
+      subscription.callback({ result: ago(minutes) });
+      await pause();
+    };
+    const wx = (value, minutes, extra = {}) => ({
+      state: 'cloudy', last_updated: ago(minutes), attributes: { uv_index: value, ...extra },
+    });
+    const setWeather = async data => {
+      card.hass = { ...card.hass, states: { [weather]: data } };
+      await card.updateComplete;
+    };
+    card.hass = { connection, states: { [weather]: wx(0, 85) } };
+    const count = subscriptions.length;
+    await configure('', { ...trendOnly, entity: weather });
+    const wxReport = subscriptions.at(-1);
+    check(subscriptions.length === count + 1 && wxReport.message.variables.config.entity === weather &&
+      !clock() && !arrow(), 'Trend alone requests reports for a weather entity');
+    wxReport.start();
+    await sendReport(wxReport, 75);
+    check(!arrow(), 'Initial last_updated and first last_reported describe one observation');
+    await sendReport(wxReport, 75);
+    await sendReport(wxReport, 80);
+    await setWeather(wx(0, 50, { humidity: 75 }));
+    card.requestUpdate();
+    await card.updateComplete;
+    check(!arrow(), 'Duplicates, older callbacks, unrelated attributes and ticks do not count');
+    await configure('', { ...details, entity: weather, timestamp_attribute: 'last_updated' });
+    check(clock().dateTime === ago(50) && !arrow() && !wxReport.stopped,
+      'Custom display time does not affect sample order');
+    await sendReport(wxReport, 5);
+    check(arrow() === 'UV stable' && clock().dateTime === ago(50), 'Two weather reports confirm stable zero');
+    await configure('', { ...details, entity: weather });
+    check(subscriptions.length === count + 1 && clock().dateTime === ago(5),
+      'Trend and time use one report subscription');
+    await sendReport(wxReport, 55);
+    check(arrow() === 'UV stable' && clock().dateTime === ago(5), 'Late callback cannot rewind shared report');
+    await configure('', { ...trendOnly, entity: weather });
+    check(!clock() && arrow() && !wxReport.stopped, 'Hiding time preserves trend samples');
+    const realNow = Date.now;
+    try {
+      Date.now = () => now + 16 * 60000;
+      card.requestUpdate();
+      await card.updateComplete;
+      check(!arrow(), 'Oldest sample expires without a new report');
+      card.requestUpdate();
+      await card.updateComplete;
+      check(!arrow(), 'Repeated ticks do not renew expired samples');
+    } finally { Date.now = realNow; }
+    await setWeather(wx(0.3, 3));
+    check(arrow() === 'UV rising', 'Real attribute change survives a delayed report');
+    await sendReport(wxReport, 3);
+    check(arrow() === 'UV rising', 'Match an update to its own report');
+    await setWeather(wx(0.3, 2, { trend: 'falling' }));
+    check(wxReport.stopped && arrow() === 'UV falling', 'Native trend releases automatic reports');
+    await configure('', {});
+    const direct = 'sensor.openweathermap_uv_index';
+    card.hass = { connection, states: { [direct]: reading('0', 120, 'OWM'), [entity]: reading('0', 10) } };
+    await configure('', { ...trendOnly, entity: direct });
+    const directReport = subscriptions.at(-1);
+    directReport.start();
+    await sendReport(directReport, 25);
+    check(!arrow(), 'First OWM zero is a single sample');
+    const reportPeer = document.createElement('uv-index-card-plus');
+    reportPeer.hass = card.hass;
+    reportPeer.setConfig({ entity: direct, ...details });
+    document.body.append(reportPeer);
+    await reportPeer.updateComplete;
+    check(subscriptions.at(-1) === directReport && !reportPeer.shadowRoot.querySelector('.trend'),
+      'Replayed report is one sample on a second card');
+    await sendReport(directReport, 15);
+    check(arrow() === 'UV stable' && reportPeer.shadowRoot.querySelector('.trend')?.title === 'UV stable',
+      'Both cards see two unchanged OWM reports');
+    reportPeer.remove();
+    await sendReport(directReport, 12);
+    card.hass = { ...card.hass, states: { ...card.hass.states, [direct]: reading('1', 12, 'OWM') } };
+    await card.updateComplete;
+    check(arrow() === 'UV rising', 'A report arriving first is corrected by its matching UV state');
+    await configure('', trendOnly);
+    check(directReport.stopped && !arrow(), 'Changing entity releases reports and resets the trend');
+    const newReport = subscriptions.at(-1);
+    newReport.start();
+    await sendReport(directReport, 0);
+    await sendReport(newReport, 8);
+    check(!arrow(), 'A detached callback cannot create a stale comparison');
+    await setReading(reading('unavailable', 7));
+    check(newReport.stopped && !arrow(), 'Invalid reading releases trend-only subscription');
+    await setReading(reading('0', 6));
+    const afterGap = subscriptions.at(-1);
+    afterGap.start();
+    await sendReport(afterGap, 6);
+    check(!arrow(), 'Gap discards earlier report');
+    await setReading(reading('0', 5, 'DMI', { measured_time: ago(5), source_reported_at: ago(4) }));
+    check(afterGap.stopped && arrow() === 'UV stable', 'Native observation replaces shared subscription');
+    await setReading(reading('0', 4, 'Met.no', { source_reported_at: ago(4) }));
+    check(!arrow(), 'Do not estimate across a provider change');
+    await setReading(reading('0', 3, 'Met.no', { source_reported_at: ago(4) }));
+    check(!arrow(), 'Unchanged provider report has no new observation');
+    await setReading(reading('0', 2, 'Met.no', { source_reported_at: ago(2) }));
+    check(arrow() === 'UV stable', 'Provider reports confirm unchanged UV');
+    await configure('', {});
+    await setReading(reading('0', 6, 'DMI', { measured_time: ago(6), source_reported_at: ago(5) }));
+    await configure('', trendOnly);
+    await setReading(reading('0', 4, 'DMI', { measured_time: ago(6), source_reported_at: ago(4) }));
+    check(!arrow(), 'A repeated measurement beats a newer provider timestamp');
+    await setReading(reading('0', 2, 'DMI', { measured_time: ago(2), source_reported_at: ago(2) }));
+    check(arrow() === 'UV stable', 'Distinct measurement confirms stable');
+    await configure('', {});
+    const periods = [];
+    const historical = (minutes, uv, attrs = {}) => ({
+      lu: (now - minutes * 60000) / 1000, s: 'cloudy', a: { uv_index: uv, ...attrs },
+    });
+    const withHistory = async rows => {
+      card.hass = {
+        connection: { ...connection, async sendMessagePromise(msg) {
+          periods.push((Date.parse(msg.end_time) - Date.parse(msg.start_time)) / 60000);
+          return { [weather]: rows };
+        } },
+        states: { [weather]: wx(0, 2, { source_reported_at: ago(2) }) },
+      };
+      await configure('', { ...trendOnly, entity: weather });
+      await pause();
+    };
+    await withHistory([historical(70, 0, { source_reported_at: ago(75) })]);
+    check(periods.at(-1) === 90 && arrow() === 'UV stable', 'Default 90 minutes includes hourly repeats');
+    await configure('', { ...trendOnly, entity: weather, trend_period: 60 });
+    await pause();
+    check(periods.at(-1) === 60 && !arrow(), 'Explicit 60-minute comparison excludes older observations');
+    await withHistory([historical(12, 0, { measured_time: ago(97) })]);
+    check(!arrow(), 'Recorder write cannot refresh an expired measurement');
+    await withHistory([historical(20, 0, { humidity: 80 })]);
+    check(!arrow(), 'Unrelated weather changes in Recorder cannot create a stable trend');
+    await withHistory([historical(30, 2), { s: 'unavailable', lu: (now - 600000) / 1000 }]);
+    check(!arrow(), 'History stops at an availability gap');
+    await withHistory([historical(35, 3), historical(20, 0, { source: 'old' })]);
+    check(!arrow(), 'History stops at provider switch');
+    await withHistory([historical(40, 0.1), historical(10, 0), historical(3, 0)]);
+    check(arrow() === 'UV falling', 'Compare oldest and newest UV despite unrelated reports');
+    await configure('', {});
+    card.hass = { connection, states: { [entity]: reading('0', 15) } };
+    await configure('', trendOnly);
+    const finalReport = subscriptions.at(-1);
+    finalReport.start();
+    await pause();
     card.remove();
+    check(finalReport.stopped, 'Removing a trend-only card releases its report');
     result.textContent = 'Passed';
   } catch (error) {
     result.textContent = 'Failed: ' + error.message;

@@ -156,7 +156,7 @@ The icon layout hides text by default. When switching layouts in the visual edit
 | `show_trend` | boolean | No | `false` | Show the UV direction beside the reading |
 | `trend_attribute` | string | No | Automatic | Entity attribute containing a direction or signed UV change |
 | `trend_template` | string | No | None | Jinja expression returning a direction or signed UV change |
-| `trend_period` | number | No | `60` | History window in minutes, from 1 to 1440 |
+| `trend_period` | number | No | `90` | History window in minutes, from 1 to 1440 |
 | `trend_threshold` | number | No | `0.1` | Minimum absolute change in UV index for a rising or falling arrow |
 | `decimals` | number | No | `1` | Decimal precision from `0` to `3` |
 | `tap_action` | object | No | `more-info` | Action to run on tap |
@@ -257,7 +257,11 @@ Use `timestamp_attribute: last_updated` to show when the state or attributes las
 
 The arrow shows rising, stable or falling UV. The card tries the trend template, the configured attribute and then `trend`. Supply `rising`, `stable`, `falling` or a signed UV difference. A numeric change below the threshold is stable. An explicit direction takes precedence over the threshold.
 
-If none yields a direction, the card requests recent Home Assistant history once and follows live updates. Cards sharing the same entity and period reuse the request for up to five minutes. It compares the oldest and newest usable readings within the window, resetting on unavailable readings or a change of the sensor's `source`. For attribute inputs, repeated UV values during other weather updates are ignored. The arrow stays hidden until two usable samples are available. With Recorder disabled or the entity excluded, leave the card open to collect updates.
+If none yields a direction, the card requests recent Home Assistant history once and follows live updates. Cards sharing the same entity and period reuse the request for up to five minutes. It compares the oldest and newest usable readings within the window, resetting on unavailable readings or a change of the sensor's `source`. The default window is 90 minutes so two hourly reports can fit. Set `trend_period: 60` to compare only the past hour.
+
+Automatic trends use `measured_time`, then `source_reported_at`, then Home Assistant's `last_reported`. This works with `show_timestamp: false` and is independent of display time overrides. Two distinct reports of the same UV value can show a stable arrow, including two zeros. A clock refresh or an unrelated change to weather attributes alone supplies no new reading. Without report times the card can still follow changes in UV.
+
+The arrow stays hidden until two usable samples are available. With Recorder disabled or the entity excluded, leave the card open to collect updates.
 
 For a custom sensor you can set `timestamp_attribute: measured_time` and `trend_attribute: trend` explicitly, or use templates. This example uses a helper for the direction.
 

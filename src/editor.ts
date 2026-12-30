@@ -3,6 +3,7 @@ import { CSSResultGroup, LitElement, TemplateResult, css, html } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { HomeAssistant, LovelaceCardEditor, fireEvent } from 'custom-card-helpers';
 
+import { DEFAULT_TREND_PERIOD } from './uv-details';
 import { EDITOR_TYPE } from './const';
 import { CARD_LANGUAGES } from './localize/localize';
 import { UVIndexCardPlusConfig, UVIndexCardPlusLayout } from './types';
@@ -166,7 +167,7 @@ export class UVIndexCardPlusEditor extends LitElement implements LovelaceCardEdi
       show_trend: this._config?.show_trend ?? false,
       trend_attribute: this._config?.trend_attribute || '',
       trend_template: this._config?.trend_template || '',
-      trend_period: this._config?.trend_period ?? 60,
+      trend_period: this._config?.trend_period ?? DEFAULT_TREND_PERIOD,
       trend_threshold: this._config?.trend_threshold ?? 0.1,
     };
   }

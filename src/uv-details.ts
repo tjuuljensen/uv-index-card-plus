@@ -120,7 +120,35 @@ function recentRows(connection: Connection, entity: string, period: number): Pro
   return rows;
 }
 
-interface Sample { ms: number; value: number; source: unknown }
+interface Sample { ms: number; value: number; confirmed: boolean }
+
+export const DEFAULT_TREND_PERIOD = 90;
+
+function observationTime(attrs: Attributes, now: number): number | undefined {
+  for (const raw of [attrs.measured_time, attrs.source_reported_at]) {
+    const ms = timestamp(raw);
+    if (ms !== undefined && ms <= now) return ms;
+  }
+  return undefined;
+}
+
+// A changed value can stand on its own. For an unchanged value we need two
+// distinct observations. The first report confirms the provisional update.
+function append(samples: Sample[], next: Sample): void {
+  const last = samples[samples.length - 1];
+  if (last) {
+    if (next.ms < last.ms) return;
+    if (last.value === next.value) {
+      if (!next.confirmed) return;
+      if (!last.confirmed) {
+        samples[samples.length - 1] = next;
+        return;
+      }
+    }
+    if (next.ms === last.ms) return;
+  }
+  samples.push(next);
+}
 
 // Seed each continuous run once from Recorder, then follow live events even without Recorder.
 export class TrendWindow {
@@ -128,6 +156,7 @@ export class TrendWindow {
   private generation = 0;
   private key = '';
   private connection?: Connection;
+  private source?: unknown;
   private gap = false;
 
   interrupt(): void {
@@ -140,53 +169,73 @@ export class TrendWindow {
     this.samples = [];
     this.key = '';
     this.connection = undefined;
+    this.source = undefined;
     this.gap = false;
   }
 
-  observe(hass: HomeAssistant, config: UVIndexCardPlusConfig, attribute: string, value: number, refresh: () => void): void {
+  observe(
+    hass: HomeAssistant, config: UVIndexCardPlusConfig, attribute: string, value: number,
+    report: () => string | undefined, refresh: () => void,
+  ): void {
     const id = config.entity as string;
     const entity = hass.states[id];
-    const period = Math.min(1440, Math.max(1, Number(config.trend_period) || 60)) * 60000;
+    const period = Math.min(1440, Math.max(1, Number(config.trend_period) || DEFAULT_TREND_PERIOD)) * 60000;
     const key = JSON.stringify([id, attribute, period]);
     const now = Date.now();
     const source = entity.attributes.source ?? '';
-    const last = this.samples[this.samples.length - 1];
-    const ms = timestamp(entity.last_updated) ?? (last?.value === value ? last.ms : now);
-    if (this.key !== key || this.connection !== hass.connection || (last && last.source !== source)) {
-      const interrupted = this.gap || (last && last.source !== source);
+    const updated = timestamp(entity.last_updated);
+    const nativeTime = observationTime(entity.attributes, now);
+    let observed = nativeTime;
+    if (nativeTime === undefined) {
+      const ms = timestamp(report());
+      // An earlier callback still belongs to the previous state.
+      if (ms !== undefined && ms <= now && (updated === undefined || ms >= updated)) observed = ms;
+    }
+
+    const switched = this.key === key && this.source !== source;
+    if (this.key !== key || this.connection !== hass.connection || switched) {
+      const interrupted = this.gap || switched;
       this.reset();
       this.key = key;
       this.connection = hass.connection;
+      this.source = source;
       const token = this.generation;
       if (!interrupted && typeof this.connection?.sendMessagePromise === 'function') {
         recentRows(this.connection, id, period).then(rows => {
-          if (token !== this.generation) return;
+          if (token !== this.generation || !Array.isArray(rows)) return;
           const previous: Sample[] = [];
-          if (!Array.isArray(rows)) return;
-          // Work backwards and stop at the most recent provider change or availability gap.
-          for (let i = rows.length - 1; i >= 0; i--) {
-            const row = rows[i];
-            const at = Math.round(row.lu * 1000);
-            if (!Number.isFinite(at) || at >= ms) continue;
+          for (const row of rows) {
             const attrs = row.a || {};
             const reading = uvValue(row.s, attrs, attribute);
-            if (at <= now - period || reading === undefined || (attrs.source ?? '') !== source) break;
-            // Weather conditions can change without a new UV value.
-            if (attribute && reading === (previous[previous.length - 1]?.value ?? value)) continue;
-            previous.push({ ms: at, value: reading, source });
+            if (reading === undefined || (attrs.source ?? '') !== source) {
+              previous.length = 0;
+              continue;
+            }
+            const observation = observationTime(attrs, now);
+            const ms = observation ?? Math.round(row.lu * 1000);
+            if (!Number.isFinite(ms) || ms < now - period || ms >= (observed ?? updated ?? now)) continue;
+            append(previous, { ms, value: reading, confirmed: observation !== undefined });
           }
           if (previous.length) {
-            this.samples = previous.reverse().concat(this.samples);
+            for (const sample of this.samples) append(previous, sample);
+            this.samples = previous;
             refresh();
           }
         });
       }
     }
-    const tail = this.samples[this.samples.length - 1];
-    if (!tail || (ms > tail.ms && (!attribute || value !== tail.value))) {
-      this.samples.push({ ms, value, source });
+    const last = this.samples[this.samples.length - 1];
+    const ms = observed ?? updated ?? (last?.value === value ? last.ms : now);
+    // A report callback may precede the corresponding state change. Correct
+    // that sample in place once the matching state arrives, without adding one.
+    if (nativeTime === undefined && last?.confirmed && last.ms === observed && updated === observed) {
+      last.value = value;
+    } else if (ms <= now) {
+      append(this.samples, { ms, value, confirmed: observed !== undefined });
     }
-    this.samples = this.samples.filter(sample => sample.ms >= now - period);
+    // Retain a single expired tail as a watermark. A timer tick must never
+    // recreate an old undated sample or accept an out-of-order callback.
+    while (this.samples.length > 1 && this.samples[0].ms < now - period) this.samples.shift();
   }
 
   trend(threshold: number): Direction | undefined {
