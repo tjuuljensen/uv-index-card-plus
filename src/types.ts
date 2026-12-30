@@ -1,5 +1,6 @@
 import {
   ActionConfig,
+  BaseActionConfig,
   LovelaceCard,
   LovelaceCardConfig,
   LovelaceCardEditor,
@@ -13,6 +14,15 @@ declare global {
 }
 
 export type UVIndexCardPlusLayout = 'full' | 'compact' | 'icon';
+
+interface PerformActionConfig extends BaseActionConfig {
+  action: 'perform-action';
+  perform_action: string;
+  data?: Record<string, unknown>;
+  target?: Record<string, string | string[]>;
+}
+
+export type CardAction = ActionConfig | PerformActionConfig;
 
 export interface UVIndexCardPlusConfig extends LovelaceCardConfig {
   type: string;
@@ -39,7 +49,7 @@ export interface UVIndexCardPlusConfig extends LovelaceCardConfig {
   trend_period?: number;
   trend_threshold?: number;
   decimals?: number;
-  tap_action?: ActionConfig;
-  hold_action?: ActionConfig;
-  double_tap_action?: ActionConfig;
+  tap_action?: CardAction;
+  hold_action?: CardAction;
+  double_tap_action?: CardAction;
 }

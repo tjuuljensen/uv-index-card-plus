@@ -13,15 +13,13 @@ import {
   ActionHandlerEvent,
   HomeAssistant,
   getLovelace,
-  handleAction,
-  hasAction,
   hasConfigOrEntityChanged,
 } from 'custom-card-helpers';
 
 import { actionHandler } from './action-handler-directive';
 import { CARD_TYPE, CARD_VERSION, EDITOR_TYPE } from './const';
 import { localize } from './localize/localize';
-import type { UVIndexCardPlusConfig, UVIndexCardPlusLayout } from './types';
+import type { CardAction, UVIndexCardPlusConfig, UVIndexCardPlusLayout } from './types';
 
 import { Direction, direction, formatTime, readingTime, TrendWindow, uvValue } from './uv-details';
 import { REPORT_TEMPLATE, watchReports } from './report-time';
@@ -53,6 +51,8 @@ function sourceLabel(value: unknown): string {
   const text = typeof value === 'string' ? value.trim() : '';
   return /^(unknown|unavailable|none|null)$/i.test(text) ? '' : text;
 }
+
+const hasAction = (config?: CardAction): boolean => !!config && config.action !== 'none';
 
 export class UVIndexCardPlus extends LitElement {
   public static async getConfigElement(): Promise<HTMLElement> {
@@ -563,7 +563,14 @@ export class UVIndexCardPlus extends LitElement {
 
   private _handleAction(ev: ActionHandlerEvent): void {
     if (this.hass && this.config && ev.detail.action) {
-      handleAction(this, this.hass, this.config, ev.detail.action);
+      // Let the dashboard handle modern and legacy actions, including targets and confirmation.
+      this.dispatchEvent(
+        new CustomEvent('hass-action', {
+          bubbles: true,
+          composed: true,
+          detail: { config: this.config, action: ev.detail.action },
+        }),
+      );
     }
   }
 

@@ -8,10 +8,10 @@ const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0 || navi
 
 interface ActionHandler extends HTMLElement {
   holdTime: number;
-  bind(element: Element, options): void;
+  bind(element: ActionHandlerElement, options?: ActionHandlerOptions): void;
 }
 interface ActionHandlerElement extends HTMLElement {
-  actionHandler?: boolean;
+  actionHandlerOptions?: ActionHandlerOptions;
 }
 
 declare global {
@@ -70,11 +70,13 @@ class ActionHandler extends HTMLElement implements ActionHandler {
     });
   }
 
-  public bind(element: ActionHandlerElement, options): void {
-    if (element.actionHandler) {
+  public bind(element: ActionHandlerElement, options: ActionHandlerOptions = {}): void {
+    // Keep the existing listeners but use the latest dashboard configuration.
+    const alreadyBound = element.actionHandlerOptions !== undefined;
+    element.actionHandlerOptions = options;
+    if (alreadyBound) {
       return;
     }
-    element.actionHandler = true;
 
     element.addEventListener('contextmenu', (ev: Event) => {
       const e = ev || window.event;
@@ -118,7 +120,7 @@ class ActionHandler extends HTMLElement implements ActionHandler {
       this.timer = undefined;
       if (this.held) {
         fireEvent(element, 'action', { action: 'hold' });
-      } else if (options.hasDoubleClick) {
+      } else if (element.actionHandlerOptions?.hasDoubleClick) {
         if ((ev.type === 'click' && (ev as MouseEvent).detail < 2) || !this.dblClickTimeout) {
           this.dblClickTimeout = window.setTimeout(() => {
             this.dblClickTimeout = undefined;

@@ -1,26 +1,23 @@
 # Changelog
 
-## Unreleased
-
-### Changed
-
-- Compare UV readings over 90 minutes by default. Existing explicit periods still apply.
-- Count unchanged UV values from distinct reports, including weather attributes. Automatic trends share report subscriptions with the timestamp display and work with the time hidden.
+## 2.1.0 - 2026-12-30
 
 ### Added
 
-- Detect provider report times and support `timestamp_attribute: last_reported` for sensors that repeat the same UV value.
-
-- Optional reading time and UV trend in all layouts, with automatic detection, attribute and Jinja overrides, and visual editor controls.
-- Estimate the UV direction from recent history or live readings when the provider supplies no trend.
-- Keep the source and time beside the pyramid in the icon layout.
-- Read the current UV index from weather entities or a configurable entity attribute.
-- Use the integration name or attribution when the sensor has no source label.
-- Optional UV provider label in all layouts, with automatic source detection and a static text or Home Assistant Jinja override in YAML and the visual editor.
+- Select a weather entity to read its current `uv_index`, or use `attribute` to read another UV field.
+- Show a provider label in any layout. The card checks the sensor, integration and attribution automatically. You can also supply fixed text or a Jinja template.
+- Show measurement, report or update times as a clock, date and time, or relative time. Cards share a `last_reported` subscription when needed.
+- Show rising, steady or falling UV from a template, sensor attribute, or recent history and live reports. The automatic comparison uses 90 minutes and a 0.1 UV threshold by default. Separate reports can confirm a steady value even at zero.
+- Configure these options in the visual editor or YAML. The icon layout keeps the details to the left of the pyramid.
 
 ### Fixed
 
-- Invalid and negative readings display N/A instead of a partial number or zero.
+- Tap, hold and double-tap now support `perform-action` with Home Assistant targets, data and confirmation prompts. Existing `call-service` actions still work.
+- Invalid, negative and nonnumeric readings display `N/A`. Zero remains a valid reading.
+
+### Upgrading from 2.0.x
+
+Keep your existing card type and resource URL. Source, timestamp and trend are off by default. See the [examples and Recorder guide](docs/examples/README.md) to enable them.
 
 ## 2.0.1 - 2026-12-27
 

@@ -135,7 +135,7 @@ The icon layout hides text by default. To return to the pyramid alone, turn off 
 
 ### Source, time and trend
 
-These screenshots use sample readings rendered by the testing build. Each card can show the provider, time and trend independently. All three options default to off.
+These screenshots use sample readings rendered by UV Index Card Plus 2.1. Each card can show the provider, time and trend independently. All three options default to off.
 
 #### Met.no weather entity
 
@@ -343,6 +343,24 @@ show_trend: true
 trend_template: "{{ states('input_select.demo_uv_trend') }}"
 ```
 
+### Dashboard actions
+
+Use `perform-action` with `tap_action`, `hold_action` or `double_tap_action` in YAML. This example keeps the default tap for sensor details and turns on a patio light when you hold the card.
+
+```yaml
+type: custom:uv-index-card-plus
+entity: sensor.openuv_current_uv_index
+hold_action:
+  action: perform-action
+  perform_action: light.turn_on
+  target:
+    entity_id: light.patio
+  data:
+    brightness_pct: 75
+```
+
+Replace both entity IDs with your own. Existing `call-service` configurations still work.
+
 ### Layout Notes
 
 - `full` centers the pyramid and readings together. Leave Name empty to omit the header. Set `name: UV Index` to keep the previous default title, or use a location such as `Garden`. Set `show_name: false` to hide a configured title.
@@ -387,7 +405,7 @@ The [development dashboard](.devcontainer/ui-lovelace.yaml) includes a UV slider
 
 The build produces `dist/uv-index-card-plus.js`. The GitHub Actions workflows check the build, validate the repository for Marketplace and bundle the card for each release.
 
-To check source labels, timestamps and trends, serve the repository locally with `python -m http.server 8000 --bind 127.0.0.1` and open [the browser tests](http://127.0.0.1:8000/tests/source-template.html). The tests use the built card and a simulated Home Assistant connection.
+To check source labels, timestamps and trends, serve the repository locally with `python -m http.server 8000 --bind 127.0.0.1` and open [the browser tests](http://127.0.0.1:8000/tests/source-template.html). The tests use the built card and a simulated Home Assistant connection. Run the [action tests](http://127.0.0.1:8000/tests/actions.html) to check tap, hold and double-tap events without controlling any devices.
 
 ## Credits
 

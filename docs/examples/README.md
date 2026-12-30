@@ -1,6 +1,6 @@
 # UV card examples
 
-Choose a card below, open the YAML in the dashboard card editor and replace the example entity ID with yours. These examples use the testing build of [UV Index Card Plus](../../README.md). Check **Developer Tools > States** for the attributes your integration provides.
+Choose a card below, open the YAML in the dashboard card editor and replace the example entity ID with yours. These examples use [UV Index Card Plus](../../README.md) 2.1 or later. Check **Developer Tools > States** for the attributes your integration provides.
 
 | Example | Input | What to look for |
 | --- | --- | --- |
